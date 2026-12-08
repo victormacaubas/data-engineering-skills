@@ -91,7 +91,7 @@ Record where the mapping to exit codes lives, and the corollary that code under 
 
 Builders/factories, fakes, how real-infrastructure integration tests are excluded from default runs (and how the integration lane runs), and what tests may assert against.
 
-Record the litmus test — a behavior-preserving change that breaks a test means the test was wrong — because it's a norm rather than a check, and norms only survive if they're written where people look.
+Record why the norms are what they are: what each one protects against, and the alternatives that lost. The norms themselves, the litmus test included, live in `AGENTS.md`, where every change reads them. Link to that section rather than restating it, so the ADR and the instruction file can't drift into two versions.
 
 ### 0007. Toolchain and quality gate
 
@@ -102,6 +102,8 @@ The substance here isn't the tool list — it's the commitment that architectura
 Record deliberate exceptions too: if strict type-checking or a lint group is relaxed for one package or crate, that exception belongs here with its reason and, ideally, the condition under which it goes away.
 
 Record also that the gate was run and came back green against the declarations the baseline wrote, and that each contract or check was made to fail once on a deliberate violation before it was trusted. An untested contract is a claim, and this is the ADR where the difference is visible.
+
+This ADR is the only home of that record: a table of each violation and the gate step that caught it, and a list of the entries that can't fail yet because the code they ban isn't in the graph, each with the change that will break it. Later changes add rows here. A temporary gate exception, such as a suppression flag for entries that are declared before their crate exists, records its removal condition here too, because a condition written nowhere is never met.
 
 ## One ADR per decision
 

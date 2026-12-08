@@ -86,11 +86,26 @@ If the name and the types fully describe the contract, skip it. `fn is_empty(&se
 pub async fn append(&mut self, batch: &RecordBatch) -> Result<Offset, SinkError> {
 ````
 
-Add `# Examples` with a runnable doctest on public items whose correct use is not obvious; doctests are compiled and run by `cargo test`, so they cannot rot silently. A library crate turns on `missing_docs` for its public API (see `references/tooling.md`).
+Add `# Examples` with a runnable doctest on public items whose correct use is not obvious; doctests are compiled and run by `cargo test`, so they cannot rot silently.
+
+**Turn on `missing_docs` only where the public API is the product**: a published library, or the crate in a workspace that holds the contracts other crates implement. The lint forces a doc comment on every public item, so where the rules above say to skip one, it produces filler (`/// Returns the epoch.`). In other crates, make items `pub(crate)` unless they are part of the crate's API (see `references/tooling.md`).
+
+**A rule has one home.** When a rule lives in a durable project document (an ADR, a rules registry, a contributor guide), code and doc comments link to it and don't copy it. A copied rule drifts from its source, and the reader can't tell which version is true. The doc comment states the item's contract; the rule and its reasons stay in their document:
+
+```rust
+/// The fencing epoch this task holds. See ADR 0008.                    ← contract plus a link
+/// Returns the epoch. The epoch increments on each takeover, and every  ← signature restated,
+/// commit must be conditional on it so that only one task writes.      ← rule copied
+```
 
 **`//!` crate and module docs need a reason to exist.** Keep one when it explains the module's public shape, an invariant that spans the module, or context a caller needs first. Skip a summary that restates the module name.
 
-**Inline `//` comments explain why, not what.** Reserve them for hidden constraints, invariants, workarounds tied to a specific bug or upstream behavior, and anything that would surprise a reader. Don't narrate the task (`// added for the CDC flow`), the author, or removed code. If a comment feels needed, first ask whether a better name, a newtype, or an extracted function removes the need.
+**Inline `//` comments explain why, not what.** Reserve them for hidden constraints, invariants, workarounds tied to a specific bug or upstream behavior, and anything that would surprise a reader. If a comment feels needed, first ask whether a better name, a newtype, or an extracted function removes the need. These never pass:
+
+- **What the next lines do.** `// check the fence before writing` above `fence.check()?`. The code already says it.
+- **History.** `// changed from a timestamp check`, `// previously`, `// now we`, `// for now`, `// added for the CDC flow`. Version control holds the history; the comment holds only what is true of the code as it stands.
+- **A story in steps.** `// first we..., then we..., finally...`. If the steps are real seams, extract functions with those names.
+- **The author, or code that is commented out.** Delete dead code; version control keeps it.
 
 ## Clean Code, Applied to Rust
 
@@ -147,6 +162,7 @@ Code can follow every rule above and still read as though a generator wrote it. 
 - **Placeholder names.** `process_data`, `handle`, `do_work`, `Manager`, `utils.rs`, `helpers.rs`, `common.rs`. Name what it handles: `decode_wal_record`, `checkpoint.rs`. A short name is fine where the type supplies the noun (`batch: RecordBatch`) or the code is generic.
 - **Entry and exit logging on every function.** `info!("starting flush")` / `info!("flush done")` everywhere. Put a `#[tracing::instrument]` span on the operations worth tracing and log events a human reads during an incident.
 - **Uniform rhythm.** Every function the same length, every doc comment the same four sections, every error mapped the same way. Problems vary, so code varies.
+- **A test for every line.** One test per getter, constructor, and branch, each a near copy of the last. Tests follow the behavior a change adds (see Testing), not the number of functions it touches.
 - **Files nobody asked for.** A `README.md` per crate, an `examples/` directory, a `prelude.rs` for three items, a `constants.rs` holding one value, a feature flag the task did not need.
 
 When you finish a function, ask: would I defend each line to a reviewer? A line you would defend with "it seemed thorough" is a candidate for deletion.
@@ -370,11 +386,12 @@ When the task touches credentials, auth, endpoints, file permissions, external p
 
 ## Testing
 
-- **Unit tests live next to the code** in a `#[cfg(test)] mod tests { use super::*; ... }` block at the bottom of the module, so they can test private functions. **Integration tests** live in `tests/` and use only the public API.
+- **Each test has a reason: a requirement, or a fixed bug.** Test the behavior a change adds or changes, through the public API of the crate or the seam, with one test per scenario. When the project uses spec-driven development (OpenSpec or similar), the scenarios in the change's spec delta set the tests: one test per scenario, named after it. A bug fix adds one regression test that fails before the fix. Don't write tests for constructors, getters, builders, `Display` output, or delegation with no logic. More tests are not better tests: each one costs time to run and to keep up to date, and near copies hide the one that matters.
+- **Unit tests live next to the code** in a `#[cfg(test)] mod tests { use super::*; ... }` block at the bottom of the module, so they can reach a private function whose logic earns its own test (a parser, an encoding) when the public API can't reach it cheaply. **Integration tests** live in `tests/` and use only the public API.
 - **Inject the dependency, fake the dependency.** A fake `Sink` that records batches and a fake `Clock` you advance beat a mocking framework, and beat patching. Unit tests make no network calls; put tests that need real infrastructure behind `#[ignore]` or a cargo feature, and say how to run them.
 - **Deterministic time.** Use `#[tokio::test(start_paused = true)]` and `tokio::time::advance` (Tokio's `test-util` feature) instead of real sleeps.
-- **Hit the edge cases explicitly**: empty input, one element, exactly at the batch limit, one past it, a full channel, a closed channel, a dropped future mid-flush, retry exhaustion, a partial batch failure, a malformed record, a config missing a required key.
-- **Property-based tests where a law holds for every input**: a round-trip (`decode(encode(r)) == r`), an invariant (a batcher never emits more than `max_rows`), idempotency, or equivalence with a simple reference implementation. Use `proptest` when the project declares it; when it doesn't, write example-based tests and recommend it to the user rather than adding the dependency. Keep the named edge-case tests too: they document intent.
+- **Consider every edge case; test the ones that are part of the behavior**: empty input, one element, exactly at the batch limit, one past it, a full channel, a closed channel, a dropped future mid-flush, retry exhaustion, a partial batch failure, a malformed record, a config missing a required key. A case that matters is a scenario and gets a test. With spec-driven development, go through this list when you write the spec, not when you write the tests.
+- **Property-based tests where a law holds for every input**: a round-trip (`decode(encode(r)) == r`), an invariant (a batcher never emits more than `max_rows`), idempotency, or equivalence with a simple reference implementation. Use `proptest` when the project declares it; when it doesn't, write example-based tests and recommend it to the user rather than adding the dependency. A property test replaces the example tests it covers; keep an example test only for a case a reader needs to see spelled out.
 - **Benchmarks** for code with a throughput or latency target live in `benches/` (Criterion, `harness = false`) and run against release builds. A benchmark is not a test; it does not replace one.
 - **Fix a flaky test; don't mask it.** A test that varies between identical runs has a cause: shared state, real time, unseeded randomness, a race, task scheduling order, or the network. Find and fix it. Don't add `#[ignore]`, a sleep, or a retry to make it pass. If you cannot find the cause, delete the test and record why and which behavior now has no test.
 - **Name tests by what they assert**: `flush_emits_partial_batch_when_max_age_elapses`, not `test_flush_2`.

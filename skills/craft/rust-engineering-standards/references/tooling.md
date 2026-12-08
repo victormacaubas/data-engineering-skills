@@ -75,7 +75,7 @@ must_use_candidate = "allow"   # applied by hand on functions whose result is th
 - **Groups need `priority = -1`** so individual lints listed after them override the group. Clippy's `lint_groups_priority` lint reports a missing priority.
 - **Warnings fail CI**, not the local build: CI runs `cargo clippy ... -- -D warnings`. Local builds stay usable while you work.
 - **`pedantic`** catches real issues for a codebase that cares about quality (casts that truncate, missing `# Errors` and `# Panics` docs, large futures). It also has opinions; allow the ones the project disagrees with in the table above, with a comment, rather than with attributes in the code.
-- **Library crates** add `missing_docs = "warn"` in their own `[lints.rust]`, or inherit and extend. Don't put it in the workspace table if the workspace contains binaries, where it adds noise.
+- **`missing_docs` goes only on the crates whose public API is the product** (a published library, or a workspace's contract crate), never in the workspace table. A member with `[lints] workspace = true` can't add lints to its own `[lints]` table, so turn it on with `#![warn(missing_docs)]` at that crate's root. See SKILL.md, "Comments & Doc Comments", for why it stays off elsewhere.
 - **Exceptions in code** use `#[expect(clippy::lint_name, reason = "...")]`, not `#[allow]`. `expect` warns when the exception is no longer needed, so stale exceptions don't pile up.
 - `print_stdout` is warned so stray `println!` debugging gets caught; a CLI whose output is stdout puts `#[expect(clippy::print_stdout, reason = "stdout is the command's output")]` on the output function.
 
