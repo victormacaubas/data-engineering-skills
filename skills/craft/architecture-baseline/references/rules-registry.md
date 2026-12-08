@@ -49,8 +49,10 @@ rules:
 |---|---|
 | `id` | `<area>.<slug>`, stable. Review comments cite it, so never rename or reuse one. A retired rule's entry is deleted; the superseded ADR keeps its history. |
 | `rule` | One imperative sentence a reader can check a diff against. |
-| `applies_to` | Glob patterns, relative to the repo root, for the paths the rule governs. |
+| `applies_to` | Glob patterns, relative to the repo root, for the narrowest set of paths where a violation can occur. |
 | `source` | Optional. The ADR that holds the reasoning. Leave it out when the rule needs no explanation. Never `AGENTS.md`, and never a design doc, which goes stale once the decisions land. |
+
+Scope `applies_to` to where the rule can actually be broken. A rule about how a source connector emits markers applies to `crates/source-*/**`, not `crates/**`; a rule about what a state adapter may contain applies to `crates/state-*/**`. A repo-wide glob is right only when any file can break the rule (no secrets in error messages, say). The registry test only checks that a glob matches something, so `crates/**` always passes and tells a reviewer nothing about which rules bear on the diff in front of them.
 
 There's no `why` field, on purpose. The reasoning lives in the ADR `source` names, and a one-line paraphrase of it here would drift from the ADR silently. There's no `enforced_by` field either: every entry is checked by review, which is why it's here.
 

@@ -19,6 +19,12 @@ Every command in the skill comes from the design doc or from the person. When th
 
 Before the first feature there is usually nothing to run. Then the skill names the declared entry point and says that the flow does not run yet, and that the first feature change makes it run and fills in the command. The skill is a file in the project, so the change that alters the entry point also updates it.
 
+## Reaching the main path
+
+The first flow is often a thin one, such as validating a config file, because that is all that runs early. Name, in the skill, the change that first lets the flow move data through the main path (source to sink, request to store), and say that this change extends the flow. Otherwise the verify skill keeps passing on the thin flow long after the real path exists.
+
+The main path has to run offline. If test fakes are kept out of the release build, the binary can't use them, so ask the person which offline path it runs: a file source, recorded input, or a local stack such as MinIO or a database container. The design usually needs that path anyway, for local development.
+
 ## Template
 
     ---

@@ -372,6 +372,33 @@ repos:
 
 Run `uv run pre-commit autoupdate` once to pin each `rev` to its current release, then `uv run pre-commit install` to install both commit and pre-push hooks. Check the hook ids against each repo's current `.pre-commit-hooks.yaml` when pinning.
 
+### CI workflow
+
+The workflow runs the gate command and nothing else. For GitHub Actions:
+
+```yaml
+# .github/workflows/check.yml. See docs/adr/0007-toolchain-and-quality-gate.md.
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@<current major>
+      - uses: astral-sh/setup-uv@<current major>
+      - run: make check
+```
+
+`uv run` installs the Python version from `requires-python` and the locked dependencies, so the workflow needs no setup step of its own. Take each action's major version from its releases page.
+
+### Canaries
+
+The runner in `references/canaries.md` needs no setup for Python: `uv run` builds each worktree's environment from `uv.lock` on first use, from uv's shared cache.
+
 ## The rules registry test
 
 Write `tests/unit/test_rules_registry.py` at baseline time (needs dev-only `pyyaml` and `types-PyYAML`, recorded in ADR 0002 as dev tooling):
