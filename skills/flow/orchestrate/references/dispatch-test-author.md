@@ -21,6 +21,7 @@ Oracle: <scenario → existing implementation seam>                             
 Input source: <fixture file | generator | sample extract path>                differential scenarios only
 Normalization: <what is made equal before the compare>                        differential scenarios only
 Approved differences: <difference → reason>                                   differential scenarios only
+User asked for: <scenario → system with a credential>                         when the user asked
 ```
 
 For an OpenSpec change whose design names its seams, the brief is the first three lines plus the
@@ -48,6 +49,8 @@ migration, a rewrite, "same results as before"), fill all four before you dispat
 existing implementation, never the code under test. When the plan names no oracle, settle it in
 pre-flight and record it in the plan source (`../SKILL.md` → *Record what you settled*); a brief
 without one returns the scenario as `blocked`.
+
+**User asked for.** Fill it only when the user asked, in the plan or in the session, for a test against a system with a credential (a real account, key, or secret, or production data). Without the line, the worker reports each such scenario as manual and writes no test for it.
 
 **Capability split.** For a large change, give each worker one capability, its own report name, and
 the other workers' test files as `Must not touch`. Overlapping fixtures or `conftest.py` edits are a

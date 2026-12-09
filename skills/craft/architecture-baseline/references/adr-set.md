@@ -89,7 +89,7 @@ Record where the mapping to exit codes lives, and the corollary that code under 
 
 ### 0006. Testing approach
 
-Builders/factories, fakes, how real-infrastructure integration tests are excluded from default runs (and how the integration lane runs), and what tests may assert against.
+Builders/factories, fakes, how real-infrastructure integration tests are excluded from default runs (and how the integration lane runs), why a test against a system with a credential runs only when the user asks, and what tests may assert against.
 
 Record why the norms are what they are: what each one protects against, and the alternatives that lost. The norms themselves, the litmus test included, live in `AGENTS.md`, where every change reads them. Link to that section rather than restating it, so the ADR and the instruction file can't drift into two versions.
 
