@@ -24,6 +24,7 @@ const TEST_TREE = [
   '**/*_test.py',
   '**/*.test.ts',
   '**/*.spec.ts',
+  '**/tests.rs',
 ]
 
 // Paths test-author may write besides the test tree: its report directory and test-runner config.

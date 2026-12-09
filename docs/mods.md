@@ -115,7 +115,8 @@ Shows the SQL that the main session and its subagents run through the `snowflake
 
 Holds the write boundary between the `implementer` and `test-author` agents on Claude Code. It is optional: without it, both agents are bounded by their instructions only, as on Codex and Cursor CLI.
 
-- It denies `implementer` `Edit`, `Write`, and `NotebookEdit` calls on the test tree: `**/tests/**`, `**/__tests__/**`, `**/conftest.py`, `**/test_*.py`, `**/*_test.py`, `**/*.test.ts`, `**/*.spec.ts`.
+- It denies `implementer` `Edit`, `Write`, and `NotebookEdit` calls on the test tree: `**/tests/**`, `**/__tests__/**`, `**/conftest.py`, `**/test_*.py`, `**/*_test.py`, `**/*.test.ts`, `**/*.spec.ts`, `**/tests.rs`.
+- For Rust, the test tree holds a file-backed unit test module (`#[cfg(test)] mod tests;` in the production file, with the body in `<module>/tests.rs`) and a `tests/` directory at any depth. The file that declares the module stays production code. The mod cannot guard inline tests (`#[cfg(test)] mod tests { ... }` in a production file), because a path rule cannot give two owners to one file. For inline tests, the agents' instructions are the only boundary, and `test-author` is denied the file.
 - It denies `test-author` the same tools outside the test tree, except `.orchestrate/**` and test-runner config (`pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`, `jest.config.*`, `vitest.config.*`, `playwright.config.*`).
 - Each denial gives the model a reason pointing at `Disputed tests` or `Needed production changes`.
 - A third rule, `gate-configuration`, covers `implementer` calls on gate configuration files at any depth: `ruff.toml`, `.ruff.toml`, `mypy.ini`, `.mypy.ini`, `.importlinter`, `.pre-commit-config.yaml`, `clippy.toml`, `.clippy.toml`, `rustfmt.toml`, `.rustfmt.toml`, `deny.toml`. It does not cover `pyproject.toml`, `Cargo.toml`, a `Makefile`, or CI workflow files, because an `implementer` changes those as normal work.
@@ -131,3 +132,19 @@ Holds the write boundary between the `implementer` and `test-author` agents on C
 - It runs in every session and project where it is installed, since plugins install per user. Sessions that never dispatch the two agents only pass calls through.
 - It caches nothing, so every guarded call repeats the agent lookup. A cache would need declared session state, and the lookup is cheap.
 - A mod API change in a Claude Code update makes the hook fail open: calls go through unguarded, and nothing reports it. Re-run the checks in *Validate and test* after each update.
+
+#### Turning the guard off
+
+No plugin option turns off the test-boundary rules. Claude Code reads plugin options only from user and managed settings, so an option would apply to every repository. To turn off the mod, set its `enabledPlugins` entry to `false` at the scope you need:
+
+| Scope | Command or setting |
+|---|---|
+| One session | `claude --settings '{"enabledPlugins": {"agent-write-guard@data-engineering-skills": false}}'` |
+| One repository, only you | `claude plugin disable agent-write-guard@data-engineering-skills --scope local` (writes `.claude/settings.local.json`) |
+| One repository, all its users | `"agent-write-guard@data-engineering-skills": false` under `enabledPlugins` in the committed `.claude/settings.json` |
+| All repositories | `claude plugin disable agent-write-guard@data-engineering-skills` |
+
+- A committed `false` entry turns off the guard for everyone who clones the repository. To turn it off only for yourself, use the local scope.
+- Each scope turns off all three rules, including `gate-configuration`.
+- The local scope changes only that repository. Other repositories keep the user-scope setting.
+- To turn the mod on again, run `claude plugin enable` with the same scope, which writes a `true` entry, or remove the entry.

@@ -89,6 +89,32 @@ test('a nested test directory and a test file beside production code are in the 
   expect(await h.write(`${CWD}/src/foo.test.ts`, 'a-impl')).toEqual({ deny: IMPLEMENTER_REASON })
 })
 
+test('test-author writes a file-backed Rust unit test module', async ($, on) => {
+  const h = harness($, on)
+
+  expect(await h.write(`${CWD}/crates/core/src/backoff/tests.rs`, 'a-test')).toEqual(RAN)
+})
+
+test('implementer is denied a file-backed Rust unit test module', async ($, on) => {
+  const h = harness($, on)
+
+  expect(await h.edit(`${CWD}/crates/core/src/backoff/tests.rs`, 'a-impl')).toEqual({ deny: IMPLEMENTER_REASON })
+})
+
+test('a Rust test directory under src is in the test tree', async ($, on) => {
+  const h = harness($, on)
+
+  expect(await h.write(`${CWD}/crates/core/src/backoff/tests/mod.rs`, 'a-impl')).toEqual({ deny: IMPLEMENTER_REASON })
+  expect(await h.write(`${CWD}/crates/core/src/backoff/tests/mod.rs`, 'a-test')).toEqual(RAN)
+})
+
+test('test-author is denied the Rust files that declare the test module', async ($, on) => {
+  const h = harness($, on)
+
+  expect(await h.edit(`${CWD}/crates/core/src/backoff.rs`, 'a-test')).toEqual({ deny: TEST_AUTHOR_REASON })
+  expect(await h.edit(`${CWD}/crates/core/src/lib.rs`, 'a-test')).toEqual({ deny: TEST_AUTHOR_REASON })
+})
+
 test('paths outside the working directory are not guarded for either agent', async ($, on) => {
   const h = harness($, on)
 
