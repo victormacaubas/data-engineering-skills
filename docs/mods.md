@@ -147,4 +147,5 @@ No plugin option turns off the test-boundary rules. Claude Code reads plugin opt
 - A committed `false` entry turns off the guard for everyone who clones the repository. To turn it off only for yourself, use the local scope.
 - Each scope turns off all three rules, including `gate-configuration`.
 - The local scope changes only that repository. Other repositories keep the user-scope setting.
+- A session that is running does not see the change. Run `/reload-plugins` in that session, or start a new session.
 - To turn the mod on again, run `claude plugin enable` with the same scope, which writes a `true` entry, or remove the entry.

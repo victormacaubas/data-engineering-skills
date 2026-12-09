@@ -9,7 +9,7 @@
 ## 2. Off-switch documentation
 
 - [x] 2.1 In `docs/mods.md`, add a "Turning the guard off" part to the `agent-write-guard` section, with the four scopes from design D3. Tell the reader that a committed `false` entry applies to all users of the repository, and that no plugin option turns off the test boundary. Verify that each command uses the plugin ID `agent-write-guard@data-engineering-skills`.
-- [ ] 2.2 In a live Claude Code session, run `claude plugin disable agent-write-guard@data-engineering-skills --scope local` in a test repository. Then find if the change has an effect in the current session, after `/reload-plugins`, or only in a new session. Record the result in the section from 2.1. Then run `claude plugin enable agent-write-guard@data-engineering-skills --scope local` and remove the local entry that the test made.
+- [x] 2.2 In a live Claude Code session, run `claude plugin disable agent-write-guard@data-engineering-skills --scope local` in a test repository. Then find if the change has an effect in the current session, after `/reload-plugins`, or only in a new session. Record the result in the section from 2.1. Then run `claude plugin enable agent-write-guard@data-engineering-skills --scope local` and remove the local entry that the test made.
 
 ## 3. Integration checks
 
