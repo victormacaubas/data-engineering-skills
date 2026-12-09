@@ -245,7 +245,7 @@ markers = [
 ]
 ```
 
-`--strict-markers` turns a typo'd marker into an error rather than a test that silently never runs. `-m 'not integration'` in `addopts` excludes the `integration` lane from default runs so `uv run pytest` — and the gate with it — needs no credentials. Run the integration lane explicitly with `uv run pytest -m integration` where credentials exist (a `-m` on the command line replaces the one in `addopts`). The registry test has no marker, so the default run keeps it.
+`--strict-markers` turns a typo'd marker into an error rather than a test that silently never runs. `-m 'not integration'` in `addopts` excludes the `integration` lane from default runs so `uv run pytest` — and the gate with it — needs no credentials. Run the integration lane explicitly with `uv run pytest -m integration`, only when the user asks if it needs a credential, where credentials exist (a `-m` on the command line replaces the one in `addopts`). The registry test has no marker, so the default run keeps it.
 
 ### `import-linter` — the layer map, enforced
 

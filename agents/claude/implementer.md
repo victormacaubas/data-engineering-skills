@@ -72,6 +72,7 @@ Forbidden (these are hard guardrails — do not run them even if a task descript
 - `git add`, `git commit`, `git push`, `git rebase`, `git reset`, `git checkout` of other branches, or any history-mutating git command. The orchestrator commits.
 - `terraform apply`, `terraform destroy`, or anything that mutates infrastructure or remote state.
 - `openspec archive` or any command that marks a change complete.
+- A test run, test lane, or `make` target that reaches a system with a credential (a `cloud` lane, an integration marker that touches real infrastructure, a target the project instructions mark as needing credentials), unless the brief says the user asked for that run. Such a system needs a real account, key, or secret to connect, or holds production data: AWS, Snowflake, a customer database, a SaaS API. A local emulator in Docker and a public endpoint that needs no account are not; a dummy key for an emulator is not a credential.
 - Deleting data, force-removing files, emptying trash, or `rm -rf` on anything outside your own scratch.
 - Adding dependencies or installing packages not already declared in the project's lock/config; credential entry; or anything that changes system/security settings.
 

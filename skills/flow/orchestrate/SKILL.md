@@ -89,6 +89,8 @@ For each scenario, confirm the plan names the public seam it goes through (comma
 
 When a scenario says that new behavior must match existing behavior (a migration, a rewrite, "same results as before"), settle its oracle (an existing implementation, never the code under test), input source, normalization, and approved differences now. `test-author` returns a differential scenario with no named oracle as `blocked`.
 
+A scenario that only a system with a credential can check is not `test-author` input, unless the user asked for that test. Such a system needs a real account, key, or secret to connect, or holds production data: AWS, Snowflake, a customer database, a SaaS API. A local emulator in Docker and a public endpoint that needs no account are not; a dummy key for an emulator is not a credential. Data projects rarely have a sandbox, so such a test costs money or touches production data. Make the scenario a task-list step that only the user can run: a manual run with the user, or `not covered` in the closing summary. When the user asked for the test, say so in the brief (`references/dispatch-test-author.md`).
+
 Skip `test-author` when the scope has no scenario a test could cover (docs-only, config-only work). Implementers then verify as they do without it.
 
 ### Record what you settled
@@ -203,7 +205,7 @@ A failure opens a new slice for it, and the round limit applies. Do not run the 
 
 A found command can do more than its name shows: a `test` target can rebuild a container stack and replace a database, and a suite can drop the tables of a default database. The project instructions are the owner's statement that a command is safe to run.
 
-**The closing summary** states each close command and its result; the verify command and its evidence, or `not run` with the reason, or that no verify skill was found; each `unverified` slice; each scenario `not covered`; and one line on the verification trailers: enabled by the project instructions, enabled because the user asked, turned off by the project instructions, or not enabled because no source names them. The checks record what ran. They do not state that the change is correct.
+**The closing summary** states each close command and its result; the verify command and its evidence, or `not run` with the reason, or that no verify skill was found; each `unverified` slice; each scenario `not covered`; each manual run with the user and its result; and one line on the verification trailers: enabled by the project instructions, enabled because the user asked, turned off by the project instructions, or not enabled because no source names them. The checks record what ran. They do not state that the change is correct.
 
 ### Signals worth offering on
 

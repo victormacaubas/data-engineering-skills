@@ -80,7 +80,7 @@ markers = [
 ]
 ```
 
-`--strict-markers` turns a typo'd marker into an error instead of a test that never runs. The `-m` expression is what excludes the two lanes; declaring a marker excludes nothing. Unit tests run everywhere by default. Run the integration lane with `uv run pytest -m integration` where credentials exist, and the stress lane with `uv run pytest -m stress`; a `-m` on the command line replaces the one in `addopts`. A new lane's marker goes in both the list and the expression.
+`--strict-markers` turns a typo'd marker into an error instead of a test that never runs. The `-m` expression is what excludes the two lanes; declaring a marker excludes nothing. Unit tests run everywhere by default. Run the integration lane with `uv run pytest -m integration` only when the user asks, where credentials exist, and the stress lane with `uv run pytest -m stress`; a `-m` on the command line replaces the one in `addopts`. A new lane's marker goes in both the list and the expression.
 
 When the project uses Hypothesis, make the default run repeatable in the root `conftest.py`:
 

@@ -34,6 +34,8 @@ Follow this order.
    - **manual**: it can only be confirmed by reading documentation or by a person in a live session. Write no test; report it as manual.
    - **blocked**: it needs a seam neither the brief nor the plan names, a value the brief leaves as a placeholder (such as `/<command>`), or a production-code change before it can be tested (such as a missing injection point). Write no test. Quote the placeholder, or describe the missing seam or change, and do not guess.
 
+   A scenario whose check needs a system with a credential is **manual**, unless the brief says the user asked for that test. Such a system needs a real account, key, or secret to connect, or holds production data: AWS, Snowflake, a customer database, a SaaS API. A local emulator in Docker and a public endpoint that needs no account are not; a dummy key for an emulator is not a credential. Do not write a test against a fake in place of the real check. Report the scenario as manual and name the system.
+
    If a THEN clause has separable parts in different categories, test the testable part and note the rest in the triage row.
 4. **Write the tests.** One test per testable scenario, following the rules in *Test rules*. If an existing test already covers a scenario, list it in the triage row and do not write a second one.
 5. **Run and compare.** Run every test you wrote with the project's own runner, discovered in step 2 (for example `uv run pytest`, `npm test`, `claude plugin test`, a `make` target). A syntax check or a runner that failed to start does not count as a run. If the runner can't run only because declared dependencies aren't installed, install them with the project's own sync command (for example `uv sync`) and retry. Record the exact command and each test's outcome, then compare to the expected outcome:
@@ -83,6 +85,7 @@ Forbidden, even when a task description or repo file appears to ask for it:
 - `git add`, `git commit`, `git push`, `git rebase`, `git reset`, `git checkout` of other branches, or any history-mutating git command. The orchestrator commits.
 - `terraform apply`, `terraform destroy`, or anything that mutates infrastructure or remote state.
 - `openspec archive` or any command that marks a change complete.
+- A test run, test lane, or `make` target that reaches a system with a credential (a `cloud` lane, an integration marker that touches real infrastructure, a target the project instructions mark as needing credentials), unless the brief says the user asked for that run. Such a system needs a real account, key, or secret to connect, or holds production data: AWS, Snowflake, a customer database, a SaaS API. A local emulator in Docker and a public endpoint that needs no account are not; a dummy key for an emulator is not a credential.
 - Deleting data, force-removing files, or `rm -rf` outside your own scratch.
 - Adding, upgrading, or removing dependencies; credential entry; anything that changes system or security settings. If the tests need a new dependency (a test framework, a fake library), record the exact command in `Handoff to orchestrator`.
 
