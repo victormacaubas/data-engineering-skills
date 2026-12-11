@@ -15,8 +15,6 @@
 - Dependencies and the supply chain
 - `unsafe` and FFI
 
-Check the version of each crate named here in `Cargo.lock` and read that version's docs: `secrecy`, for example, changed its types and traits between releases.
-
 ## Credential fields
 
 - Hold passwords, private keys, tokens, and connection strings with credentials in a type that redacts itself: `secrecy::SecretString` (or `SecretBox<T>`), or a newtype with a hand-written `Debug` that prints `[REDACTED]`. Reading the value takes an explicit call (`expose_secret()`), which makes every use visible in review.
@@ -100,7 +98,7 @@ When the engine exposes anything (metrics, health checks, an admin API, a connec
 
 ## `unsafe` and FFI
 
-- Forbid `unsafe_code` by default (see `SKILL.md` and `tooling.md`). Where it is allowed, each block has a `// SAFETY:` comment and the module offers a safe API.
+- Forbid `unsafe_code` by default (see `SKILL.md` and `tooling.md`). Where it is allowed, each block has a `// SAFETY:` comment, which clippy's `undocumented_unsafe_blocks` lint checks, and the module offers a safe API.
 - FFI boundaries validate everything that crosses them: null pointers, lengths, lifetimes of borrowed buffers, and string encoding. A C library's bug becomes your memory-safety bug at that line.
 - `unsafe` in dependencies is part of your risk. When choosing between crates, prefer the one with less `unsafe` (`cargo geiger` reports it) for code that handles untrusted input.
 - Run tests that exercise `unsafe` code under Miri where the code allows it, and under sanitizers (AddressSanitizer, on nightly) for FFI-heavy code.

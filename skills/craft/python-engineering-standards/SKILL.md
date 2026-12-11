@@ -50,28 +50,17 @@ This file covers none of these except streaming, so that reference is their only
 
 ## Comments & Docstrings
 
-Documentation depth should scale with API surface: what a reader *outside* the module needs to know to use it. A comment or docstring earns its space by carrying what the code cannot say for itself. Where names and types already do the work, prose competes with them.
+Documentation depth should scale with API surface: what a reader *outside* the module needs to know to use it. A docstring earns its space by carrying what the code cannot say for itself. Where names and types already do the work, prose competes with them.
 
 One test settles most cases: **would a reader six months from now, who has never seen the plan or the PR, need this line?** A hidden constraint passes. A pointer to a document that no longer exists does not.
 
-**Don't cite the plan that produced the code.** These specific shapes, in comments or docstrings:
+**Don't cite the plan that produced the code.** These specific shapes, in docstrings:
 
 - Design-doc decision IDs — `(D1)`, `D4:`, `(design D1/D3)`, `(D5's low-volume guard)`
-- Task or checklist numbers — `(D2/task 3.3)`, `# task 3.2`, `# per tasks.md step 4`
-- Review or PR references — `# per review feedback`, `# addressed reviewer comment`
+- Task or checklist numbers — `(D2/task 3.3)`, `task 3.2`, `per tasks.md step 4`
+- Review or PR references — `per review feedback`, `addressed reviewer comment`
 
 Plan citations look like traceability, especially when you have just read a design doc. They fail twice. The document is **archived** when the change lands, so the pointer dies when the work ships. Its labels also are not unique across a codebase: `D1` in one module means something unrelated to `D1` in another, so a reader can follow the reference to the wrong document and trust it.
-
-**Write the reason, not the pointer.** The rationale lasts; the label only indexed scaffolding:
-
-```python
-# Omitting --allowedTools does not deny tools; it selects the CLI's default   ← survives archival
-# D1: tools intentionally not restricted                                      ← dead reference
-```
-
-References to durable sources are fine: `# noqa: E501`, `# type: ignore[arg-type]`, and an upstream issue in a genuine workaround comment (`# workaround for boto3#1234; drop when fixed`). The reference must continue to exist and mean the same thing.
-
-Cross-cutting rationale — the decision that shaped five modules — belongs in the ADR or design doc, not mirrored into each module that implements it. Each module gets the part of the reason that applies to its own code.
 
 **Public functions, classes, and methods** need a docstring when any of these hold:
 
@@ -84,7 +73,7 @@ Otherwise, if the name and type hints fully describe the contract, skip it — a
 
 The list matters because "obvious from the signature" can become "obvious to me right now." `def user_exists(user_id: UUID) -> bool` is fully described by its signature. `def truncate(table: str) -> None` looks just as simple and needs a docstring because the signature does not say whether it is transactional, whether it commits, or what happens when the table does not exist.
 
-**Private helpers** usually need only clear names. Add a docstring or comment when a reader would not infer an invariant the function assumes, a workaround for a specific bug, or a performance-sensitive choice.
+**Private helpers** usually need only clear names. Add a docstring when a reader would not infer an invariant the function assumes or a performance-sensitive choice.
 
 **Module docstrings need a reason to exist.** Skip file summaries that restate the filename. Keep a module docstring when it explains public API shape, package-level contracts, unusual import behavior, or context a caller needs before using the module. Put context broader than one module in the README or a design doc.
 
@@ -109,11 +98,15 @@ def run_merge_procs(
     """
 ```
 
-**Inline comments explain _why_, not _what_.** Well-named code already says what it does. Reserve comments for hidden constraints, subtle invariants, workarounds tied to a specific bug or upstream behavior, or anything that would surprise a reader.
+**Comments.** Do not write comments in code. This includes explanations, section headers, and commented-out code. Three exceptions:
 
-Don't narrate the current task (`# added for the payout flow`), the author, or removed code (`# removed old logic`). Put that context in git history and PR descriptions; it rots in the source.
+- A comment that a tool reads and that names the specific rule: `# noqa: E501`, `# type: ignore[arg-type]`, `# pragma: no cover`. Never a bare `# noqa` or `# type: ignore`.
+- A `TODO` comment. A workaround for an upstream bug is a TODO that names it: `# TODO(boto3#1234): drop when fixed`.
+- A comment that the user asks for, only in the code that the user names.
 
-If a comment feels necessary, first ask whether renaming a variable or extracting a helper removes the need. The best comment is one you did not need to write.
+Comments in config files (TOML, YAML, INI) are not covered. If a comment feels needed, rename, add a type, or extract a function.
+
+Don't narrate the current task (`# added for the payout flow`), the author, or removed code (`# removed old logic`). Git history and PR descriptions hold that context.
 
 ## Code That Reads As Written
 
@@ -129,7 +122,7 @@ Code can satisfy every rule above and still read as though a generator wrote it.
 - **Decoration.** `# ===== HELPERS =====` banner comments, box-drawing separators, emoji in log lines or docstrings. If a file needs internal signposting to navigate, it's telling you to split it.
 - **Files nobody asked for.** A `README.md` per package, an `examples/` directory, a `conftest.py` with nothing shared, a `constants.py` holding one value, a config option the task didn't need. Each fits the repo's conventions and looks diligent, and each is something a reviewer has to read and a maintainer has to keep. Add a file when the change needs it; if you think one would help, say so instead of writing it.
 
-None of this calls for fewer comments, shorter functions, or less structure in the abstract. Every line should exist because *this* problem needs it. When you finish a function, ask, "would I defend each of these lines to a reviewer?" A line you would defend with "it seemed thorough" is a candidate for deletion.
+None of this calls for shorter functions or less structure in the abstract. Every line should exist because *this* problem needs it. When you finish a function, ask, "would I defend each of these lines to a reviewer?" A line you would defend with "it seemed thorough" is a candidate for deletion.
 
 ## Typing & Data Structures
 
@@ -160,7 +153,7 @@ class ObjectStore(Protocol):
 Start with the deciding question: **does this code carry state across calls?** State is any resource or context that outlives a single invocation and that more than one operation reads or mutates: a connection, a cache, a client, config, a logger, or an accumulating result. If yes, put that state in a class. If no, use a free function.
 
 - **Class** — when the thing owns state or manages resources: connections, caches, orchestration context, lifecycle. The class accepts dependencies in `__init__` and holds them. Examples: `PipelineRunner`, `SnapshotCache`, `AirflowClient`, `PgpDecryptor`.
-- **Free function** — for genuinely stateless transforms, computations, validators, and builders: a leaf that takes inputs, returns a result, and keeps nothing. Group these in named modules by domain (`status.py`, `freshness.py`, `key_partition.py`), not by type (`helpers.py`, `functions.py`).
+- **Free function** — for genuinely stateless transforms, computations, validators, and builders: a leaf that takes inputs, returns a result, and keeps nothing.
 - **Frozen dataclass** — for value objects: config, domain types, intermediate results. These are data containers, not behavioral classes. Put them in `models/`.
 
 **The parameter-threading smell.** The common mistake is missing state that already exists, not reaching for a class too early. When two or more functions pass the *same* objects in a fixed sequence, `run(conn, cfg, logger)` calling `_extract(conn, cfg, logger)` then `_load(conn, cfg, logger)`, that shared context *is* state. Threading it through every signature turns a class's `__init__` inside out. An orchestrator, runner, or pipeline that coordinates steps over a shared connection and config needs a class even when each step looks pure in isolation. Give the shared context an owner: construct it once in `__init__`, and let methods use `self.conn` instead of receiving it again and again.
@@ -193,7 +186,7 @@ Group files by domain, not by type. `loaders.py`, `validators.py`, `transforms.p
 
 **Function and module size.** A function that scrolls past ~50 lines usually does more than one thing; extract helpers. A module over ~400 lines signals that it has become a grab bag; split it along a natural seam. These are not hard limits, but hitting them should prompt another look.
 
-**Breaking circular imports.** If module A needs a type from module B for hints only, use `from __future__ import annotations` + `if TYPE_CHECKING: from b import BType`. The import is only evaluated by type checkers, not at runtime.
+**Breaking circular imports.** A circular import is a layering error: move the shared thing into a third place below both modules, usually `models/`. Use `if TYPE_CHECKING:` only when module A needs a type from module B for hints only: `from __future__ import annotations` + `if TYPE_CHECKING: from b import BType`. Type checkers evaluate that import; the runtime does not.
 
 **`__init__.py` is a package marker, not a home for code.** Keep it empty (0 bytes) or limited to a short `__all__` re-export list. Never put classes, functions, dataclasses, or business logic in `__init__.py`; put every logical unit in a named module (`runner.py`, `status.py`, `config.py`), even when the package holds only one. Code in `__init__.py` hides where `from package import thing` is actually defined.
 
@@ -215,7 +208,6 @@ And the broader habits:
 - **Fail fast** — assert invariants at boundaries so bugs surface close to their cause, not three layers down.
 - **Prefer immutability** — return new objects from transforms; avoid in-place mutation. Especially important for shared config, DataFrames, and anything passed between threads.
 - **Explicit over implicit** — name your constants, type-hint your functions, keyword your arguments, raise your specific exceptions.
-- **Trust framework guarantees** — don't validate what the type system or framework already enforces. Validate at system boundaries (user input, external APIs), not between internal functions.
 
 ## Dependency Injection & Testability
 
@@ -224,7 +216,6 @@ A class that builds its own S3 client requires monkey-patching `boto3` in tests.
 Production code should construct concrete clients at the **composition root** (`main.py`, a CLI entrypoint, or a `build_runner()` factory) and thread them down to the services that use them. Services accept dependencies in `__init__` and keep the references. They should not call `boto3.client(...)` or `snowflake.connector.connect(...)` themselves.
 
 ```python
-# service — knows nothing about how clients are built
 class PipelineRunner:
     def __init__(
         self,
@@ -236,10 +227,9 @@ class PipelineRunner:
         self.s3 = s3
         self.logger = logger
 
-# composition root — main.py or a build_* factory
 def main() -> int:
     setup_logging("pipeline_runner")
-    logger = logging.getLogger()
+    logger = logging.getLogger(__name__)
     config = build_config_from_env()
     s3 = boto3.client("s3", region_name=config.aws_region)
     runner = PipelineRunner(config=config, s3=s3, logger=logger)

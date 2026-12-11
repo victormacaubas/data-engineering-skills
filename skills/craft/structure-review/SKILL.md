@@ -174,7 +174,7 @@ Use an excerpt rather than a count here. Measurements cannot reveal these findin
 - **Names that lie** — a function that promises less or other than it does, a `validate_` that mutates, a test named for a stub that stopped being one.
 - **Nesting** — three or more levels where early returns would flatten it.
 - **Magic values** — an unexplained literal sitting in a condition.
-- **Comments that don't earn their place** — narrating what the next line does, or explaining a change to a reviewer rather than the code to a reader. The comment worth keeping states a constraint the code can't show.
+- **Comments that don't earn their place** — narrating what the next line does, or explaining a change to a reviewer rather than the code to a reader. Under the comment rule, only tool-read directives, TODOs, and comments the user asked for stay.
 - **Error messages that lose the identifier** — a batch failure that doesn't say which record failed.
 - **A function you had to read twice.** Say so and explain what made it hard. That is real evidence without a number.
 

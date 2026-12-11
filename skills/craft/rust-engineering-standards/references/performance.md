@@ -94,7 +94,7 @@ If the budget is unknown, some link is unbounded. Find it before production does
 All of these compile and pass the borrow checker:
 
 - `Rc`/`Arc` cycles: a parent and child that hold strong references to each other are never freed. Make the back-reference `Weak`.
-- `Box::leak` and `std::mem::forget`: intentional leaks; each needs a comment saying why.
+- `Box::leak` and `std::mem::forget`: intentional leaks. The call has a name or a type that says the leak is deliberate (a `leak_static_config` function, a `Leaked<T>` wrapper), and the reason goes in the PR.
 - Unbounded collections: an unbounded channel, a `Vec` that only grows, a `HashMap` keyed by something unbounded (per-connection, per-request IDs) with no eviction.
 - Tasks that never finish: each holds its captured `Arc`s and buffers. `tokio-console` lists them.
 
@@ -109,8 +109,9 @@ Long-running services that allocate many different sizes can grow their resident
   ```rust
   #[global_allocator]
   static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
-  // or: static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
   ```
+
+  `tikv_jemallocator::Jemalloc` is the other common choice and is set the same way.
 
 - Static musl builds use musl's allocator, which is much slower under multi-threaded allocation than glibc's. A musl binary for a high-throughput service needs one of the allocators above.
 - Only the binary sets `#[global_allocator]`; a library never does.
