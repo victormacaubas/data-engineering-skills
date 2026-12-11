@@ -99,5 +99,5 @@ dispute, and carries the failing output of the selector. Report to a new name wi
 
 For a `flaky` entry, send the passing and the failing output. `test-author` fixes a cause in the
 test, reports a cause in production code under `Needed production changes` (send that to the
-`implementer`), or deletes the test with the reason when it finds no cause. For a deleted test, write its scenario as `not covered` beside its
+`implementer`), or deletes the test with the reason when it finds no cause. For a deleted test, write its scenario as `unverified` (reason: "test deleted, no cause found") beside its
 task in the tracking artifact and carry it to the closing summary.

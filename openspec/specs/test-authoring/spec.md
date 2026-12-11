@@ -15,6 +15,17 @@ The repository SHALL provide a `test-author` custom agent with same-name Claude 
 - **WHEN** a user reads the Claude Code variant's frontmatter
 - **THEN** `model` is `claude-haiku-5-5[1m]` and `effort` is `high`
 
+### Requirement: test-author loads the testing standards skill
+Every `test-author` variant SHALL load the `craft:testing-standards` skill before it writes a test. The Claude Code variant SHALL preload the skill in its frontmatter. The Codex and Cursor variants SHALL name the skill in their instructions.
+
+#### Scenario: Claude preload
+- **WHEN** a user reads the frontmatter of `agents/claude/test-author.md`
+- **THEN** its `skills` field lists `craft:testing-standards`
+
+#### Scenario: Codex and Cursor name the skill
+- **WHEN** a user reads `agents/codex/test-author.toml` or `agents/cursor/test-author.md`
+- **THEN** the instructions name the testing standards skill and tell `test-author` to apply it before it writes a test
+
 ### Requirement: Tests are written from the scenarios in the brief
 `test-author` SHALL take its scenarios and named seams from its brief and SHALL write tests for exactly those scenarios. An OpenSpec change's spec scenarios are one source; the brief MAY supply scenarios from any other source.
 
@@ -39,7 +50,11 @@ The repository SHALL provide a `test-author` custom agent with same-name Claude 
 
 #### Scenario: Manual or documentation scenario
 - **WHEN** a scenario can only be confirmed by reading documentation or by a person in a live session
-- **THEN** `test-author` writes no test for it and reports it as manual
+- **THEN** `test-author` writes no test for it and reports it as manual, with the fact that prevents the test
+
+#### Scenario: Data-test scenario
+- **WHEN** a scenario is a data test, such as a dbt test, the test content of a `schema.yml`, or a freshness, null, or row-count check
+- **THEN** `test-author` writes no test for it and reports it as manual with the reason "data test"
 
 #### Scenario: Placeholder in an asserted value
 - **WHEN** a scenario's test would assert on a name the brief or plan leaves as a placeholder, such as `/<command>`
@@ -141,8 +156,12 @@ The `implementer` SHALL NOT create or edit files in the test tree. Every variant
 - **THEN** no test-tree rule applies
 
 #### Scenario: Mixed files
-- **WHEN** a file holds both test and non-test content, such as a dbt `schema.yml` or the pytest section of `pyproject.toml`
+- **WHEN** a file holds both test and non-test content, such as the pytest section of `pyproject.toml`
 - **THEN** the implementer leaves the test content alone by instruction, on every platform
+
+#### Scenario: Data tests are not test-author content
+- **WHEN** a file holds data tests, such as the test content of a dbt `schema.yml`
+- **THEN** the data tests are not test-tree content for `test-author`, and the `test-author` instructions say so on every platform
 
 ### Requirement: Disputed tests channel
 The `implementer` report and receipt SHALL include a `Disputed tests` field listing each test it believes is wrong, with the test's selector, the scenario it covers, and the reason. A task blocked only by a disputed test SHALL be reported as not completed with `blocking: true`.
@@ -252,4 +271,4 @@ For each scenario that requires new behavior to match existing behavior, the `or
 
 #### Scenario: Deleted test is not a pass
 - **WHEN** `test-author` deletes a flaky test
-- **THEN** the orchestrator records the scenario as not covered in the tracking artifact and in the closing summary
+- **THEN** the orchestrator records the scenario as `unverified` in the tracking artifact and in the closing summary

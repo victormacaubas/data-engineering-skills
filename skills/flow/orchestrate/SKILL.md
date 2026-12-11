@@ -47,7 +47,16 @@ It is the only written statement of the change's intended result, so the closing
 
 ## Pre-flight
 
-Make four checks in one pass over the scope before you dispatch, then record what they settled. Scope each to something the `implementer` genuinely cannot do or know; do not perform checks when you already have the answer.
+Make five checks in one pass over the scope before you dispatch, then record what they settled. Scope each to something the `implementer` genuinely cannot do or know; do not perform checks when you already have the answer.
+
+### Challenge the shape
+
+The `implementer` builds what the plan says, so the plan is the last place to remove code that is not needed. Check each task:
+
+- **Is the task necessary?** Ask if a change to a configuration or an existing setting does the same work. Prefer, in order: code that already exists in the repo, a feature of the platform or the standard library, a dependency the project already declares, then new code.
+- **What does the plan add?** List each new module, class, layer, dependency, and configuration option. Link each one to a scenario or an acceptance criterion. Propose to the user the removal of each item that has no link. Do not remove it yourself: a removal changes intent. Record the answer (*Record what you settled*, below).
+
+The *New dependencies* item in the next check applies only to dependencies that pass this check.
 
 ### Provision what the worker can't
 
@@ -89,7 +98,11 @@ For each scenario, confirm the plan names the public seam it goes through (comma
 
 When a scenario says that new behavior must match existing behavior (a migration, a rewrite, "same results as before"), settle its oracle (an existing implementation, never the code under test), input source, normalization, and approved differences now. `test-author` returns a differential scenario with no named oracle as `blocked`.
 
-A scenario that only a system with a credential can check is not `test-author` input, unless the user asked for that test. Such a system needs a real account, key, or secret to connect, or holds production data: AWS, Snowflake, a customer database, a SaaS API. A local emulator in Docker and a public endpoint that needs no account are not; a dummy key for an emulator is not a credential. Data projects rarely have a sandbox, so such a test costs money or touches production data. Make the scenario a task-list step that only the user can run: a manual run with the user, or `not covered` in the closing summary. When the user asked for the test, say so in the brief (`references/dispatch-test-author.md`).
+Not every scenario gets a test. For each one, ask: "If this breaks, will something else find it, and how bad is the result?" A scenario gets a test when its failure is silent and costly, or when the code is likely to regress. When another check finds it (a type check, a linter, the build, a command the close checks run), it gets no test. It is not `test-author` input: record it as `covered-elsewhere` in the closing summary, and name the check.
+
+A data-test scenario (dbt tests and `schema.yml` test content, freshness, null, and row-count checks) is not `test-author` input. Record it as `unverified` with the reason "data test, no owner yet".
+
+A scenario that only a system with a credential can check is not `test-author` input, unless the user asked for that test. Such a system needs a real account, key, or secret to connect, or holds production data: AWS, Snowflake, a customer database, a SaaS API. A local emulator in Docker and a public endpoint that needs no account are not; a dummy key for an emulator is not a credential. Data projects rarely have a sandbox, so such a test costs money or touches production data. Make the scenario a task-list step that only the user can run: a manual run or a sampled smoke test with the user, or `unverified` in the closing summary, with the credential fact as the reason. When the user asked for the test, say so in the brief (`references/dispatch-test-author.md`).
 
 Skip `test-author` when the scope has no scenario a test could cover (docs-only, config-only work). Implementers then verify as they do without it.
 
@@ -143,7 +156,7 @@ A receipt with `Disputed tests` entries is a ruling for you, not the implementer
 
 - **The test is wrong** → re-dispatch `test-author` with the entries and your ruling.
 - **The code is wrong** → send it back to the `implementer` with the ruling under `Not in the plan`.
-- **`flaky`** (identical runs gave a pass and a fail) → run the selector again to confirm, then rule on the cause. When the outputs or the diff show it in production code (state that the code under test keeps between calls), send the slice back to the `implementer`. Otherwise re-dispatch `test-author` with the two outputs: it fixes a cause in the test, reports a cause in production code, or deletes the test when it finds no cause. Do not delete the test yourself: the right action depends on a diagnosis, and a deletion can hide a defect in production code. A deleted test is not a pass: write its scenario as `not covered` in the tracking artifact and in the closing summary.
+- **`flaky`** (identical runs gave a pass and a fail) → run the selector again to confirm, then rule on the cause. When the outputs or the diff show it in production code (state that the code under test keeps between calls), send the slice back to the `implementer`. Otherwise re-dispatch `test-author` with the two outputs: it fixes a cause in the test, reports a cause in production code, or deletes the test when it finds no cause. Do not delete the test yourself: the right action depends on a diagnosis, and a deletion can hide a defect in production code. A deleted test is not a pass: write its scenario as `unverified` in the tracking artifact and in the closing summary, with the reason "test deleted, no cause found".
 
 Fix tests through `test-author`, never inline: the split exists so that whoever makes the code pass never decides what the test asserts. Batch the rulings for one round of dispatches, and keep a disputed task open until its selector passes or the slice reaches the round limit.
 
@@ -205,7 +218,15 @@ A failure opens a new slice for it, and the round limit applies. Do not run the 
 
 A found command can do more than its name shows: a `test` target can rebuild a container stack and replace a database, and a suite can drop the tables of a default database. The project instructions are the owner's statement that a command is safe to run.
 
-**The closing summary** states each close command and its result; the verify command and its evidence, or `not run` with the reason, or that no verify skill was found; each `unverified` slice; each scenario `not covered`; each manual run with the user and its result; and one line on the verification trailers: enabled by the project instructions, enabled because the user asked, turned off by the project instructions, or not enabled because no source names them. The checks record what ran. They do not state that the change is correct.
+**The closing summary** states each close command and its result; the verify command and its evidence, or `not run` with the reason, or that no verify skill was found; each `unverified` slice; one status for each scenario; and one line on the verification trailers: enabled by the project instructions, enabled because the user asked, turned off by the project instructions, or not enabled because no source names them. The checks record what ran. They do not state that the change is correct.
+
+The status of a scenario is one of these:
+
+- `tested`: give the test selector.
+- `covered-elsewhere`: name the check that finds it. A manual run that the user did and confirmed is `covered-elsewhere`: name "manual run with the user" and its result.
+- `unverified`: state the fact that stopped the check, for example "needs a Snowflake credential" or "data test, no owner yet".
+
+Map the `test-author` triage to a status. `testable` with a passing test gives `tested`. `command`, and a scenario that an existing test already covers, give `covered-elsewhere`. `manual`, a credential-only scenario, a data test, and a deleted flaky test give `unverified`.
 
 ### Signals worth offering on
 
@@ -222,7 +243,7 @@ You can assess each without a fresh read of the tree. Each fact is in the tracki
 **Defect audit**: a defect is more probable than usual.
 
 - **A slice is recorded as `unverified`, in a project where tests run** (tracking artifact). No check exercised that code. In a project with no working test environment, each slice is `unverified` from pre-flight, so the record says nothing about one slice and is not a signal.
-- **A scenario is recorded as `not covered`** (tracking artifact), for example after a flaky test was deleted.
+- **A scenario is recorded as `unverified`** (tracking artifact), for example after a flaky test was deleted.
 - **The plan or a worker report puts a slice at a trust boundary**: a SQL statement or a shell command built from input, a secret or a credential, external data that is deserialized, or a permission grant.
 - **A slice adds retry, concurrency, or cache logic** (plan or worker report).
 - **A slice needed two or more rounds** (round count in the tracking artifact).

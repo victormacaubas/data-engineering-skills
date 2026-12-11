@@ -1,6 +1,6 @@
 ---
 name: rust-engineering-standards
-description: Canonical Rust coding standards — ownership and types, Clean Code applied to Rust, doc comments, error handling, memory and allocation without a garbage collector, async and concurrency with Tokio, performance for high-throughput streaming, unsafe, security, testing, and the tells that make code read as machine-generated. Use whenever you write, review, or refactor Rust of any kind — streaming engines, services, CLIs, libraries, connectors, benchmarks, Cargo workspaces, build scripts. Consult it before writing rather than fixing style afterward, even for a small function.
+description: Canonical Rust coding standards — ownership and types, Clean Code applied to Rust, doc comments, error handling, memory and allocation without a garbage collector, async and concurrency with Tokio, performance for high-throughput streaming, unsafe, security, and the tells that make code read as machine-generated. Use whenever you write, review, or refactor Rust of any kind — streaming engines, services, CLIs, libraries, connectors, benchmarks, Cargo workspaces, build scripts. Consult it before writing rather than fixing style afterward, even for a small function.
 ---
 
 # Rust Engineering Standards
@@ -162,7 +162,7 @@ Code can follow every rule above and still read as though a generator wrote it. 
 - **Placeholder names.** `process_data`, `handle`, `do_work`, `Manager`, `utils.rs`, `helpers.rs`, `common.rs`. Name what it handles: `decode_wal_record`, `checkpoint.rs`. A short name is fine where the type supplies the noun (`batch: RecordBatch`) or the code is generic.
 - **Entry and exit logging on every function.** `info!("starting flush")` / `info!("flush done")` everywhere. Put a `#[tracing::instrument]` span on the operations worth tracing and log events a human reads during an incident.
 - **Uniform rhythm.** Every function the same length, every doc comment the same four sections, every error mapped the same way. Problems vary, so code varies.
-- **A test for every line.** One test per getter, constructor, and branch, each a near copy of the last. Tests follow the behavior a change adds (see Testing), not the number of functions it touches.
+- **A test for every line.** One test per getter, constructor, and branch, each a near copy of the last. Tests follow the behavior a change adds, not the number of functions it touches.
 - **Files nobody asked for.** A `README.md` per crate, an `examples/` directory, a `prelude.rs` for three items, a `constants.rs` holding one value, a feature flag the task did not need.
 
 When you finish a function, ask: would I defend each line to a reviewer? A line you would defend with "it seemed thorough" is a candidate for deletion.
@@ -239,6 +239,13 @@ SOLID, in Rust terms:
 - **Dependency Inversion** — the core depends on traits it defines; concrete clients implement them and are wired in at the composition root.
 
 And the broader habits: **DRY** (extract repeated logic and constants), **YAGNI** (no speculative abstraction), **fail fast** (validate at the boundary so bugs surface near their cause), **prefer immutability** (`let` over `let mut`, `&` over `&mut`, return new values from transforms), **explicit over implicit** (named constants, newtypes, enums over flags), and **trust the type system** (don't re-validate what a type already guarantees; validate at system boundaries).
+
+Before you write new code, use the first option that works:
+
+1. Code already in the workspace.
+2. `std`.
+3. A crate already in `Cargo.lock`.
+4. New code.
 
 ## Dependency Injection & Testability
 
@@ -383,16 +390,3 @@ Every codebase has this floor:
 - **New dependencies are reviewed.** Build scripts and procedural macros run arbitrary code on every build machine. Check maintenance, downloads, and `unsafe` use before adding a crate, and run the project's `cargo deny` / `cargo audit` checks.
 
 When the task touches credentials, auth, endpoints, file permissions, external paths, or dependencies, read `references/security.md` for the full standard.
-
-## Testing
-
-- **Each test has a reason: a requirement, or a fixed bug.** Test the behavior a change adds or changes, through the public API of the crate or the seam, with one test per scenario. When the project uses spec-driven development (OpenSpec or similar), the scenarios in the change's spec delta set the tests: one test per scenario, named after it. A bug fix adds one regression test that fails before the fix. Don't write tests for constructors, getters, builders, `Display` output, or delegation with no logic. More tests are not better tests: each one costs time to run and to keep up to date, and near copies hide the one that matters.
-- **Unit tests live next to the code** in a `#[cfg(test)] mod tests { use super::*; ... }` block at the bottom of the module, so they can reach a private function whose logic earns its own test (a parser, an encoding) when the public API can't reach it cheaply. **Integration tests** live in `tests/` and use only the public API.
-- **Inject the dependency, fake the dependency.** A fake `Sink` that records batches and a fake `Clock` you advance beat a mocking framework, and beat patching. Unit tests make no network calls; put tests that need real infrastructure behind `#[ignore]` or a cargo feature, and say how to run them. A test that needs a system with a credential (a real cloud account, Snowflake, a customer database) is written and run only when the user asks; a scenario that only such a system can check gets no test and is recorded as unverified. A local emulator in Docker needs no ask.
-- **Deterministic time.** Use `#[tokio::test(start_paused = true)]` and `tokio::time::advance` (Tokio's `test-util` feature) instead of real sleeps.
-- **Consider every edge case; test the ones that are part of the behavior**: empty input, one element, exactly at the batch limit, one past it, a full channel, a closed channel, a dropped future mid-flush, retry exhaustion, a partial batch failure, a malformed record, a config missing a required key. A case that matters is a scenario and gets a test. With spec-driven development, go through this list when you write the spec, not when you write the tests.
-- **Property-based tests where a law holds for every input**: a round-trip (`decode(encode(r)) == r`), an invariant (a batcher never emits more than `max_rows`), idempotency, or equivalence with a simple reference implementation. Use `proptest` when the project declares it; when it doesn't, write example-based tests and recommend it to the user rather than adding the dependency. A property test replaces the example tests it covers; keep an example test only for a case a reader needs to see spelled out.
-- **Benchmarks** for code with a throughput or latency target live in `benches/` (Criterion, `harness = false`) and run against release builds. A benchmark is not a test; it does not replace one.
-- **Fix a flaky test; don't mask it.** A test that varies between identical runs has a cause: shared state, real time, unseeded randomness, a race, task scheduling order, or the network. Find and fix it. Don't add `#[ignore]`, a sleep, or a retry to make it pass. If you cannot find the cause, delete the test and record why and which behavior now has no test.
-- **Name tests by what they assert**: `flush_emits_partial_batch_when_max_age_elapses`, not `test_flush_2`.
-- **Don't game the tests.** No special cases that exist only to make a test pass. If a test is wrong, say so instead of working around it.

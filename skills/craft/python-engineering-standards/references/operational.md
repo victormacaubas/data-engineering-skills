@@ -2,7 +2,7 @@
 
 Patterns for putting Python code into production, once it runs as a job, service, or pipeline rather than a library someone imports. Load this when the task involves CLI wiring, configuration, secrets, observability, idempotency, streaming, or packaging.
 
-For general Python coding standards (style, typing, DI, error handling, concurrency, testing), the root `SKILL.md` is the source of truth. This file assumes those standards and adds systems concerns.
+For general Python coding standards (style, typing, DI, error handling, concurrency), the root `SKILL.md` is the source of truth. This file assumes those standards and adds systems concerns.
 
 ## CLI & Entrypoints
 

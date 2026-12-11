@@ -1,6 +1,6 @@
 ---
 name: python-engineering-standards
-description: Canonical Python coding standards — layout, typing, docstrings and comments, class-vs-function, logging, error handling and retries, dependency injection, concurrency, security, testing, and the tells that make code read as machine-generated. Use whenever you write, review, or refactor Python of any kind — services, CLIs, pipelines, ETL jobs, libraries, internal tooling, scripts. Consult it before writing rather than fixing style afterward. Domain-specific Python skills build on top of it.
+description: Canonical Python coding standards — layout, typing, docstrings and comments, class-vs-function, logging, error handling and retries, dependency injection, concurrency, security, and the tells that make code read as machine-generated. Use whenever you write, review, or refactor Python of any kind — services, CLIs, pipelines, ETL jobs, libraries, internal tooling, scripts. Consult it before writing rather than fixing style afterward. Domain-specific Python skills build on top of it.
 ---
 
 # Python Engineering Standards
@@ -211,6 +211,7 @@ And the broader habits:
 
 - **DRY** — extract repeated logic to shared functions or constants.
 - **YAGNI** — no speculative abstractions. Add complexity when a concrete requirement demands it, not before.
+- **Reuse before you write.** Before you write new code, use the first option that works: code already in the repo; then a feature of the platform (Snowflake, dbt, Airflow) or the standard library; then a dependency the project already declares; then new code.
 - **Fail fast** — assert invariants at boundaries so bugs surface close to their cause, not three layers down.
 - **Prefer immutability** — return new objects from transforms; avoid in-place mutation. Especially important for shared config, DataFrames, and anything passed between threads.
 - **Explicit over implicit** — name your constants, type-hint your functions, keyword your arguments, raise your specific exceptions.
@@ -426,14 +427,3 @@ Every codebase has this floor:
 - **TLS verification stays on.** Never `verify=False` in requests/httpx.
 
 When the task touches credentials, auth, API endpoints, file permissions, or paths derived from external input, read `references/security.md` for the full standard, including the `SecretStr` caveats, SQL identifier handling, password hashing, and API-endpoint rules.
-
-## Testing
-
-- `pytest`. Small, deterministic fixtures. No external network in unit tests — use `pytest-socket` (or equivalent) to enforce it.
-- **Inject the dependency, mock the dependency** — don't patch deep internals. `def test_runner(fake_s3: FakeS3) -> None: ...` is cleaner and more durable than `@patch("boto3.client")`.
-- Test business logic (transforms, validators, config parsing) at high coverage. I/O boundaries get tests against a fake or a local emulator (`moto`, a Docker container). A test that touches a system with a credential (a real AWS account, Snowflake, a customer database) gets the `@pytest.mark.integration` marker and is written and run only when the user asks: data teams rarely have a sandbox, so it costs money or touches production data. A scenario that only such a system can check gets no test; record it as unverified.
-- Edge cases to hit explicitly: empty input, all-null column, duplicate keys, unexpected dtypes, retry exhaustion, partial batch failure, config missing required key.
-- Add a property-based test when the code obeys a law for every input: a round-trip (`parse(serialize(record)) == record`), an invariant (sorted output is ordered and holds the same items), idempotency (`normalize(normalize(x)) == normalize(x)`), or equivalence with a simpler implementation (the optimized function returns what the slow one does). Keep the explicit edge-case tests as well: a named case documents intent, and a generated input doesn't. Code with no such law gets no property-based test.
-- Write property-based tests with Hypothesis when the project declares it, configured for repeatable runs as `references/tooling.md` shows. When the project doesn't declare it, write example-based tests for the cases and recommend Hypothesis to the user; don't add the dependency, because a new dependency is the project's decision.
-- Fix a flaky test; don't mask it. A test that gives different results on identical runs has a cause, such as shared state, test order, real time, unseeded randomness, a race, or the network. Find it and fix it. Don't use a skip or `xfail` marker, a `sleep`, or a rerun plugin to make it pass. If you can't find the cause, delete the test and record why and which behavior now has no test. Retries of transient errors in production code follow *Error Handling & Retries* and are unaffected.
-- Name tests by what they assert: `test_config_raises_when_bucket_missing`, not `test_config_1`.

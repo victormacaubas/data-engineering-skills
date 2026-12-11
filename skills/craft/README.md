@@ -7,8 +7,9 @@ Distributed as the `craft` marketplace plugin. Members invoke as `/craft:<skill-
 | Skill | What it does |
 |---|---|
 | `architecture-baseline` | Establishes a project's architectural constraints before any feature work, including an `AGENTS.md` and a `docs/rules.yaml` registry of the rules no tool checks. Requires the separately installed `researcher` agent. |
-| `python-engineering-standards` | Canonical Python standards for layout, typing, reliability, concurrency, and testing. |
-| `rust-engineering-standards` | Canonical Rust standards for ownership and types, Clean Code, errors, memory and allocation, async concurrency, performance, and testing. |
+| `python-engineering-standards` | Canonical Python standards for layout, typing, reliability, and concurrency. |
+| `rust-engineering-standards` | Canonical Rust standards for ownership and types, Clean Code, errors, memory and allocation, async concurrency, and performance. |
+| `testing-standards` | Canonical testing standards: which scenarios get a test, the least expensive test layer, scenario status, and Python and Rust test conventions. Preloaded by the `test-author` agent. |
 | `code-audit` | Non-destructive, language-agnostic defect review with scored JSON findings. |
 | `structure-review` | Senior-engineer review of a finished change for shape, conformance, and maintainability. |
 

@@ -89,6 +89,37 @@ When a worker is dispatched without a test bar, or reports that no check that ex
 - **WHEN** a build closes with one unverified slice
 - **THEN** the closing summary names that slice as unverified
 
+### Requirement: The closing summary gives each scenario one status
+The closing summary SHALL give each scenario of the build exactly one status: `tested`, `covered-elsewhere`, or `unverified`. A `tested` scenario SHALL name the test selector. A `covered-elsewhere` scenario SHALL name the check that finds a defect. An `unverified` scenario SHALL state the fact that stopped the check. The summary SHALL NOT use the label `not covered`, and SHALL NOT list manual runs as a separate group.
+
+#### Scenario: Scenario with a passing test
+- **WHEN** `test-author` triaged a scenario as testable and its test passes
+- **THEN** the closing summary gives the scenario the status `tested` and names the test selector
+
+#### Scenario: Scenario that another check finds
+- **WHEN** a scenario is checked by a command, or an existing test covers it
+- **THEN** the closing summary gives the scenario the status `covered-elsewhere` and names that check
+
+#### Scenario: Scenario that needs a credential
+- **WHEN** only a system with a credential can check a scenario, and the user did not ask for that run
+- **THEN** the closing summary gives the scenario the status `unverified` and names the system that needs the credential
+
+#### Scenario: Manual scenario
+- **WHEN** `test-author` triaged a scenario as manual
+- **THEN** the closing summary gives the scenario the status `unverified` and states the fact that prevents the test
+
+#### Scenario: Data-test scenario
+- **WHEN** a scenario is a data test, and no worker owns data tests
+- **THEN** the closing summary gives the scenario the status `unverified` with the reason "data test"
+
+#### Scenario: Deleted flaky test
+- **WHEN** `test-author` deletes a flaky test because it cannot find the cause
+- **THEN** the closing summary gives the scenario of that test the status `unverified`
+
+#### Scenario: No old label
+- **WHEN** a user reads the closing summary of a build
+- **THEN** the summary has no `not covered` label and no separate list of manual runs
+
 ### Requirement: The build closes with a full check run
 Before it reports a build as finished, the orchestrator SHALL run one time the gate that the project instructions declare. It SHALL also run each command that `test-author` reported for a command-verified scenario. It SHALL NOT run a command that the project instructions reserve for the user. It SHALL give each such command to the user, and SHALL record it as a passed check only when the user runs it and confirms the result. The closing summary SHALL state each command and its result.
 

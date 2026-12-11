@@ -152,6 +152,7 @@ Look at design, not coverage: badly designed tests become the main obstacle to c
 - **Tests on internals** — positional access into structured results, reaching for a symbol the module marks private, patched module paths where a dependency could have been injected.
 - **Tests on trivial code** — asserting that an immutable record stores what it was given tests the language, not the code.
 - **Assertions that cannot fail** — an expectation computed from the same constant production builds from, so it asserts `X == X`.
+- **Tests that trace to no scenario** — when the change has spec or plan scenarios, a test that none of them asks for. Give the test and the missing link. It goes on the *Delete list*.
 - **Fixture sprawl** — fixtures used once, or a function call wearing a decorator.
 - **Ratio** — a test module much larger than its target isn't automatically wrong, but it's the signal that asks the next question.
 
@@ -203,6 +204,10 @@ Rank by **leverage**: how much future work the fix unblocks. Severity is a bug c
 3. **Blocks testing** — a missing seam, logic reachable only through an argument parser, state with no owner.
 4. **Blocks reading** — a module doing four jobs, a name that misdescribes its contents.
 5. **Cosmetic** — ceremony, a redundant test cluster, a nit. These are real; list them last.
+
+### The delete list
+
+Ask one question across all eight passes: **what can we remove and still pass the tests?** Three kinds of finding answer it: dead code (pass 8), gratuitous patterns (pass 6), and tests that trace to no scenario (pass 5). Each goes on the *Delete list* in the report, and the list is not ranked by tier, so these items do not collapse into *Minor*. A removal that is also a fix-list item appears in both places.
 
 ### Reachability, before you call anything *already wrong*
 
@@ -299,6 +304,11 @@ Then reply with the verdict, the first three fix-list items in one line each, an
 ## Minor
 
 - <one line each: cosmetic findings and nits>
+
+## Delete list
+
+- `<path>` · lines `<a-b>` · <one-line reason>
+<One line for each item: dead code, a gratuitous pattern, or a test that traces to no scenario. Not ranked by tier. Write `_none_` when empty.>
 
 ## Rule changes
 

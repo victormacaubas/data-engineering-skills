@@ -82,18 +82,6 @@ markers = [
 
 `--strict-markers` turns a typo'd marker into an error instead of a test that never runs. The `-m` expression is what excludes the two lanes; declaring a marker excludes nothing. Unit tests run everywhere by default. Run the integration lane with `uv run pytest -m integration` only when the user asks, where credentials exist, and the stress lane with `uv run pytest -m stress`; a `-m` on the command line replaces the one in `addopts`. A new lane's marker goes in both the list and the expression.
 
-When the project uses Hypothesis, make the default run repeatable in the root `conftest.py`:
-
-```python
-from hypothesis import settings
-
-settings.register_profile("repeatable", derandomize=True)
-settings.register_profile("search", derandomize=False, max_examples=1000)
-settings.load_profile("repeatable")
-```
-
-`derandomize=True` seeds generation from each test function, so every default run tests the same inputs until the test, Hypothesis, or Python changes. A gate that draws new inputs on each run can fail with no code change. Outside the gate, run `uv run pytest --hypothesis-profile=search` to look for new failing inputs, and add each one it finds to the test as an `@example` so the default run keeps it.
-
 ## import-linter
 
 Nothing above checks the one-way dependency flow in `references/layout.md`. Ruff enforces import *ordering*, but it does not catch a `utils/` module importing from `core/`, which causes the real failure. `import-linter` closes that gap by reading the import graph statically and failing the build on a violation:

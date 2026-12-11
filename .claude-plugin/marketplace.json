@@ -13,9 +13,10 @@
         "./code-audit",
         "./python-engineering-standards",
         "./rust-engineering-standards",
-        "./structure-review"
+        "./structure-review",
+        "./testing-standards"
       ],
-      "description": "How code gets written and checked: architectural baselines, Python and Rust standards, and the defect and structure reviews that gate a finished change. Invoke as /craft:<skill-name>. The architecture-baseline skill requires the separately installed researcher agent.",
+      "description": "How code gets written and checked: architectural baselines, Python and Rust standards, testing standards, and the defect and structure reviews that gate a finished change. Invoke as /craft:<skill-name>. The architecture-baseline skill requires the separately installed researcher agent.",
       "strict": false
     },
     {

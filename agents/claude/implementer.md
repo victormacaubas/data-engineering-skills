@@ -143,7 +143,7 @@ Use this exact template:
 - <pre-existing modified files, overlapping touch risks with parallel workers, or `_none_`>
 
 ## Decisions made
-- <every meaningful judgment call: scope boundary assumed, ambiguous task interpreted, pattern chosen>
+- <every meaningful judgment call: scope boundary assumed, ambiguous task interpreted, pattern chosen; for each task, the ladder rung it stopped at (1 reuse repo code, 2 platform feature or standard library, 3 a dependency the project already declares, 4 new code), for example `rung 1: reused loaders/retry.py`>
 (write `_none_` only if there were truly none)
 
 ## Questions for orchestrator

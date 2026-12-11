@@ -356,6 +356,7 @@ If the project uses OpenSpec, write `openspec/config.yaml` before the handoff:
 
 - a `context` that points to `AGENTS.md` and `docs/rules.yaml`
 - the new-test case list from Decision 6 under `rules.specs`, where OpenSpec gives it to the author of every spec delta, which is the moment it's needed
+- a `rules.design` entry that makes each design name each new module, class, layer, and dependency, and the scenario it serves
 - a `rules.tasks` entry that makes the definition of done the last tasks of every change, and gives each new contract a fail-once task or a canary
 
 **The repo is the handoff.** The contracts are in the build/lint config, the error taxonomy and seam interfaces are real files, the rules a tool checks are in its config, the structural rules only review catches are in `docs/rules.yaml`, the conventions are in `AGENTS.md` (which points every agent at the registry), the run-the-program check is in `.claude/skills/verify/SKILL.md`, and the reasoning is in the ADRs. Don't restate any of it at the end; a second copy of something already checkable is the exact failure these seven decisions exist to avoid. `docs/ARCHITECTURE.md` is the one addition, aimed at the reviewer rather than the builder: what this system is in a page, and which ADR bears on the change in front of them.
