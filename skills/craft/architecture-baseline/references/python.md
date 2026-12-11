@@ -212,7 +212,7 @@ The `__init__.py` ignore matters at baseline time: `D104` fires on an empty `__i
 "datetime.datetime.utcnow".msg = "Use datetime.now(timezone.utc) — utcnow returns a naive datetime."
 ```
 
-Add `S` (bandit) for security-sensitive code. Suppress per line with `# noqa: <rule>` and a reason, never a blanket ignore.
+Add `S` (bandit) for security-sensitive code. Suppress per line with `# noqa: <rule>`, never a blanket ignore.
 
 ### mypy
 

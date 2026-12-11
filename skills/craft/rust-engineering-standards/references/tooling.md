@@ -71,13 +71,13 @@ undocumented_unsafe_blocks = "warn"
 # Pedantic lints this project finds wrong get allowed here, each with a reason:
 must_use_candidate = "allow"   # applied by hand on functions whose result is the point
 missing_errors_doc = "allow"   # doc comments live only in crates whose public API is the product
-missing_panics_doc = "allow"   # same; those crates turn the lint back on at their root
+missing_panics_doc = "allow"   # same
 ```
 
 - **Groups need `priority = -1`** so individual lints listed after them override the group. Clippy's `lint_groups_priority` lint reports a missing priority.
 - **Warnings fail CI**, not the local build: CI runs `cargo clippy ... -- -D warnings`. Local builds stay usable while you work.
 - **`pedantic`** catches real issues for a codebase that cares about quality (casts that truncate, large futures). It also has opinions; allow the ones the project disagrees with in the table above, with a comment, rather than with attributes in the code. The table allows `missing_errors_doc` and `missing_panics_doc`, because doc comments live only in product crates.
-- **`missing_docs` and the two doc lints go only on the crates whose public API is the product** (a published library, or a workspace's contract crate), never in the workspace table. A member with `[lints] workspace = true` can't add lints to its own `[lints]` table, so a product crate turns them on at its root with `#![warn(missing_docs, clippy::missing_errors_doc, clippy::missing_panics_doc)]`. See SKILL.md, "Comments & Doc Comments", for why they stay off elsewhere.
+- **No crate turns on `missing_docs`**, and the two doc lints stay `allow` in every crate. A product crate carries `[package.metadata.comment-guard]` with `doc-comments = true` in its `Cargo.toml`, and it writes a doc comment only when the doc comment says something the signature cannot. See SKILL.md, "Comments & Doc Comments".
 - `print_stdout` is warned so stray `println!` debugging gets caught; a CLI whose output is stdout puts `#[expect(clippy::print_stdout, reason = "stdout is the command's output")]` on the output function.
 
 ```toml

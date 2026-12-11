@@ -1,0 +1,17 @@
+{
+  "name": "comment-guard",
+  "description": "Denies Edit and Write calls that add a code comment to a .py, .rs, .tf, or .sh file, unless the comment is a TODO, a line-1 shebang, a tool directive that names its rule, a Rust SAFETY block above unsafe, or a Rust doc comment in a crate whose Cargo.toml has [package.metadata.comment-guard] doc-comments = true. A prompt that asks for comments permits them until the next prompt. Modes off, observe, and enforce (default).",
+  "userConfig": {
+    "mode": {
+      "type": "string",
+      "title": "Comment guard mode",
+      "description": "How the guard treats an edit that adds a comment that is not allowed: off, observe (allow and log one line), or enforce (deny).",
+      "options": ["off", "observe", "enforce"],
+      "default": "enforce"
+    }
+  },
+  "author": {
+    "name": "Victor Macaubas"
+  },
+  "types": "./types/index.d.ts"
+}

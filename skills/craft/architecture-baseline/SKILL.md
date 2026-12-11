@@ -338,7 +338,7 @@ The staleness test is not the one `AGENTS.md` uses here, since this document is 
 
 The seam interfaces, error types, and domain types written above carry the first docs this repo will have, which makes them the ones every later module imitates. Settle the rule while there are eight of them rather than eight hundred.
 
-Put the format in the gate (see the active language pack: Google style + Ruff `pydocstyle` in Python; Rustdoc `///` + `missing_docs` + `cargo doc` in a Rust product crate only: a published library, or the workspace crate that holds the contracts other crates implement. Other Rust crates get no doc comments).
+Put the format in the gate (see the active language pack: Google style + Ruff `pydocstyle` in Python; Rustdoc `///` + `cargo doc` in a Rust product crate only (a crate with `[package.metadata.comment-guard]` `doc-comments = true` in its `Cargo.toml`): a published library, or the workspace crate that holds the contracts other crates implement. Other Rust crates get no doc comments).
 
 **A doc comment serves the caller.** What to pass, what comes back, what errors or panics can occur, and any constraint the signature cannot express — a unit, a timezone, whether an argument is mutated, whether calling twice is safe, whether an async call is cancel-safe, or `# Safety` invariants for `unsafe`. That is the whole job.
 

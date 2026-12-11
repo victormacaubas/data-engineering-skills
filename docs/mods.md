@@ -149,3 +149,54 @@ No plugin option turns off the test-boundary rules. Claude Code reads plugin opt
 - The local scope changes only that repository. Other repositories keep the user-scope setting.
 - A session that is running does not see the change. Run `/reload-plugins` in that session, or start a new session.
 - To turn the mod on again, run `claude plugin enable` with the same scope, which writes a `true` entry, or remove the entry.
+
+### `comment-guard`
+
+Stops agent edits that add a code comment. It is optional: without it, the comment rules in the engineering standards and in your own instructions are the only boundary.
+
+- It checks `Edit` and `Write` calls from the main session and from every subagent. It checks only files that end in `.py`, `.rs`, `.tf`, or `.sh`. Other tools, other files, and `.sql` files pass.
+- It reads the whole file before the call and after the call, and it compares the comments in the two versions. A comment counts as added only when it occurs more times after the call than before. A comment that is already in a file never blocks an edit, also when a `Write` replaces the whole file.
+- A comment marker inside a string, a raw string, a heredoc, or a shell parameter expansion is not a comment. A Python docstring is a string, so it always passes.
+- An added comment is allowed when it is one of these:
+  - It contains `TODO`.
+  - It is a `#!` line at line 1.
+  - It is a tool directive that names its rule: `# noqa: <code>`, `# type: ignore[<code>]`, `# pyright: ignore[<rule>]`, `# pylint: disable=<rule>`, `# fmt: off`, `# fmt: on`, `# pragma: no cover`, `# tflint-ignore: <rule>`, `# checkov:skip=<id>`, `# trivy:ignore:<id>`, `# shellcheck disable=<code>`. A bare `# noqa` or `# type: ignore` is not allowed.
+  - In Rust, it is a `// SAFETY:` block, with the `//` lines that follow it, and the next line that is not a comment contains `unsafe`.
+  - In Rust, it is a doc comment (`///`, `//!`, `/** */`, `/*! */`) in a product crate, or a doc comment block directly above an `unsafe fn` or `unsafe trait` in any crate.
+- A product crate is a crate whose nearest `Cargo.toml` above the file has this table and key:
+
+  ```toml
+  [package.metadata.comment-guard]
+  doc-comments = true
+  ```
+
+  Only this exact form counts. A dotted key, an inline table, or any other TOML form does not count. Cargo ignores `[package.metadata]`, so the marker has no effect on the build.
+- A prompt that you type at the terminal, or send through Remote Control, and that asks for comments permits all added comments until the next such prompt. The permit also covers subagents. A task notification, a peer message, or a plugin prompt does not start the permit, does not end it, and does not change it.
+- The keyword rule: the prompt must contain `comment`, `comments`, `commented`, `commenting`, `doc comment`, or `comment out`. A negation word (`remove`, `delete`, `strip`, `drop`, `no`, `without`, `don't`, `fewer`, `less`) in the 3 words before it cancels it. A non-code meaning (`comment on`, `PR comment`, `review comment`, `ticket`, `Jira`, `Slack`) also cancels it. `docstring` is not a keyword, because docstrings always pass. If the guard blocks an edit that you want, type the prompt again with the word "comment".
+- It adds nothing to the model context. An allowed edit and a prompt cost no tokens. A denied edit costs the deny reason and one retry. The reason gives the line number and text of each added comment and the allowed forms.
+
+#### Modes
+
+Set the plugin option `mode` (the `/config` menu or plugin settings). The default is `enforce`.
+
+| Mode | Effect |
+|---|---|
+| `enforce` | The call is denied when it adds a comment that is not allowed. |
+| `observe` | The call proceeds. One line in the session transcript names the file and the comment. The model does not receive the line. |
+| `off` | Every call proceeds and nothing is written. |
+
+To turn the guard off, set `mode` to `off`, or uninstall the plugin.
+
+#### Limits and known gaps
+
+- It does not cover `Bash`. A shell command that writes a file (`cat > x.py`, `sed -i`) goes around the guard.
+- It does not cover `NotebookEdit` or `.ipynb` files.
+- It does not check `.sql` files.
+- It does not remove comments that are already in a file.
+- A file larger than 1 MB is not checked.
+- The lexers are hand-written and have known gaps:
+  - Python 3.12 f-strings with the same quote nested inside (`f"{d["#"]}"`).
+  - Shell arithmetic such as `$((x<<y))` is read as a heredoc.
+  - Nested quotes inside `"$(...)"`.
+- If the check fails for any reason, the edit proceeds. The guard shows one toast for each session, so you know that a call was not checked.
+- A mod API change in a Claude Code update can make the hook fail open. Re-run the checks in *Validate and test* after each update.

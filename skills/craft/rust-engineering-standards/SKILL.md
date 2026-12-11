@@ -64,9 +64,9 @@ These are the comments that agents write most. None of them passes:
 - **A story in steps.** `// first we..., then we..., finally...`. If the steps are real seams, extract functions with those names.
 - **The author, or code that is commented out.** Delete dead code.
 
-**Doc comments.** Write `///` and `//!` only in a crate whose public API is the product: a published library, or the workspace crate that holds the contracts other crates implement. These are the crates that turn on `missing_docs`. There, a doc comment states the caller's contract that the signature cannot: errors, panics, cancel safety, units, side effects. It does not retell the body, restate the name, or point to an ADR or design doc. In every other crate, write no doc comments, and make items `pub(crate)` unless they are the crate's API. One exception everywhere: an `unsafe fn` has a `# Safety` section (`clippy::missing_safety_doc`).
+**Doc comments.** Write `///` and `//!` only in a crate whose public API is the product: a published library, or the workspace crate that holds the contracts other crates implement. These crates carry `[package.metadata.comment-guard]` with `doc-comments = true` in their `Cargo.toml`. There, a doc comment states the caller's contract that the signature cannot: errors, panics, cancel safety, units, side effects. It does not retell the body, restate the name, or point to an ADR or design doc. In every other crate, write no doc comments, and make items `pub(crate)` unless they are the crate's API. One exception everywhere: an `unsafe fn` has a `# Safety` section (`clippy::missing_safety_doc`).
 
-A product crate turns on `missing_docs`, `clippy::missing_errors_doc`, and `clippy::missing_panics_doc` at its root (see `references/tooling.md`). Where correct use is not obvious, add `# Examples` with a runnable doctest: `cargo test` compiles and runs it, so it cannot rot silently.
+Where correct use is not obvious, add `# Examples` with a runnable doctest: `cargo test` compiles and runs it, so it cannot rot silently.
 
 This is a doc comment in a product crate. It states what the signature does not: durability, cancel safety, and the cases of the error.
 

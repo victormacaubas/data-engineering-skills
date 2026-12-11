@@ -25,12 +25,10 @@ use clap::Parser;
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
-    /// Path to the engine config file.
-    #[arg(long, env = "ENGINE_CONFIG")]
+    #[arg(long, env = "ENGINE_CONFIG", help = "Path to the engine config file.")]
     config: PathBuf,
 
-    /// Read from sources and log what would be written, without writing.
-    #[arg(long)]
+    #[arg(long, help = "Read from sources and log what would be written, without writing.")]
     dry_run: bool,
 }
 
