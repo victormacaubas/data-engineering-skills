@@ -26,7 +26,7 @@ Every skill SHALL have a `SKILL.md` file at its root that contains the full skil
 - **THEN** it SHALL contain markdown-formatted instructions that the agent can follow directly
 
 ### Requirement: Optional subdirectories
-Skills MAY include optional subdirectories for organization.
+Skills MAY include optional subdirectories for organization. An install SHALL include each subdirectory of a skill with its `SKILL.md`.
 
 #### Scenario: Skill with helper scripts
 - **WHEN** a skill has a `scripts/` subdirectory
