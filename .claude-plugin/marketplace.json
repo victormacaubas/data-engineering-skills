@@ -55,6 +55,12 @@
       "source": "./mods/agent-write-guard",
       "description": "Claude Code only. Optional. Denies the implementer agent file edits on the test tree and the test-author agent file edits on production code. Also has a gate-configuration rule for implementer edits to ruff, mypy, import-linter, and pre-commit config files, with modes off, observe, and enforce; the default is observe, which allows the edit and logs one line. Without the mod, both agents are bounded by their instructions only.",
       "strict": false
+    },
+    {
+      "name": "comment-guard",
+      "source": "./mods/comment-guard",
+      "description": "Claude Code only. Optional. Denies Edit and Write calls from the main session and from subagents that add a code comment to a .py, .rs, .tf, or .sh file, unless the comment is a TODO, a line-1 shebang, a tool directive that names its rule, a Rust SAFETY block above unsafe, or a Rust doc comment in a crate whose Cargo.toml has [package.metadata.comment-guard] doc-comments = true. A prompt that asks for comments permits them until the next prompt. Modes off, observe, and enforce; the default is enforce.",
+      "strict": false
     }
   ]
 }

@@ -107,7 +107,7 @@ my-lib/
 ├── deny.toml
 ├── clippy.toml
 └── src/
-    ├── lib.rs         # //! crate docs, module declarations, public re-exports
+    ├── lib.rs         # //! crate docs (product crate only), module declarations, public re-exports
     ├── error.rs       # public error enum (thiserror)
     └── ...domain modules
 ```
@@ -161,7 +161,7 @@ Rust's standard library is intentionally minimal, so Decision 2 settles more tha
   - Where retries apply, put `pub fn is_transient(&self) -> bool` on the domain error enum so retry loops never guess.
   - Never use `panic!` / `.unwrap()` for expected runtime failures; reserve `.expect("...")` for proven invariants with the invariant stated.
   - Binaries map outcomes to `std::process::ExitCode` in one place in `main.rs` (e.g., `0` success, `1` runtime failure, `2` usage/clap, `78` config error).
-- **Doc comments (`///` / `//!`):** write them only in a crate whose public API is the product: a published library, or the workspace crate that holds the contracts other crates implement. These are the crates that turn on `missing_docs`. There, a doc comment states the caller's contract that the signature cannot: errors, panics, cancel safety, units, side effects. It does not retell the body, restate the name, or point to an ADR or design doc. In every other crate, write no doc comments, and make items `pub(crate)` unless they are the crate's API. One exception everywhere: an `unsafe fn` has a `# Safety` section (`clippy::missing_safety_doc`). In a product crate the gate checks the format with `missing_docs`, `cargo test --doc`, and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`. A self-describing signature (`pub fn is_empty(&self) -> bool`) gets no doc comment even there. A contract that needs one:
+- **Doc comments (`///` / `//!`):** write them only in a crate whose public API is the product: a published library, or the workspace crate that holds the contracts other crates implement. These crates carry `[package.metadata.comment-guard]` with `doc-comments = true` in their `Cargo.toml`. There, a doc comment states the caller's contract that the signature cannot: errors, panics, cancel safety, units, side effects. It does not retell the body, restate the name, or point to an ADR or design doc. In every other crate, write no doc comments, and make items `pub(crate)` unless they are the crate's API. One exception everywhere: an `unsafe fn` has a `# Safety` section (`clippy::missing_safety_doc`). In a product crate the gate checks the format with `cargo test --doc` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`. A self-describing signature (`pub fn is_empty(&self) -> bool`) gets no doc comment even there. A contract that needs one:
 
 ```rust
 /// Appends `batch` to the open channel and waits for the server offset.
@@ -228,7 +228,7 @@ await_holding_lock = "deny"
 undocumented_unsafe_blocks = "warn"
 # Allow pedantic lints the project deliberately opts out of, each with a reason:
 must_use_candidate = "allow"
-# Doc sections are written only in a product crate, which turns these back on at its root.
+# Doc sections are written only in a product crate.
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 ```
@@ -236,7 +236,7 @@ missing_panics_doc = "allow"
 - Groups require `priority = -1` so individual lint overrides take effect.
 - Some lints replace a convention that would otherwise go in `AGENTS.md`: `unreachable_pub` (items outside the crate's API are `pub(crate)`) and `clippy::await_holding_lock` (no `std::sync::Mutex` guard across an `.await`). Configure the lint and leave the line out of `AGENTS.md`.
 - If `cargo` on the pinned toolchain has the `[lints.cargo]` table with `unused_dependencies` and `unused_workspace_dependencies`, set both to `"deny"`: a dependency nothing uses is outside the closed set. Confirm it with a deliberate unused dependency, and note in ADR 0007 that it misses a dependency another dependency already brings in.
-- A product crate (a published library, or the workspace crate that holds the contracts other crates implement) turns the doc lints on at its root with `#![warn(missing_docs, clippy::missing_errors_doc, clippy::missing_panics_doc)]`. Don't enable `missing_docs` workspace-wide if the workspace contains binaries.
+- A product crate (a published library, or the workspace crate that holds the contracts other crates implement) carries `[package.metadata.comment-guard]` with `doc-comments = true` in its `Cargo.toml`. The baseline adds it to that crate only. No crate turns on `missing_docs`.
 - Code-level exceptions use `#[expect(clippy::lint_name, reason = "...")]`, never `#[allow(...)]`, so stale suppressions fail once no longer needed.
 - Optional minimal `rustfmt.toml` using stable options only (`use_field_init_shorthand = true`, `use_try_shorthand = true`).
 
