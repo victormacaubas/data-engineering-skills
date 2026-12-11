@@ -104,7 +104,7 @@ my-tool/
 my-lib/
 ├── Cargo.toml
 └── src/
-    ├── lib.rs         # //! crate docs, module declarations, public re-exports
+    ├── lib.rs         # module declarations, public re-exports
     ├── error.rs       # the crate's error enum
     └── ...domain modules
 ```
@@ -135,8 +135,7 @@ engine-core = { path = "crates/engine-core" }
 # see references/tooling.md
 ```
 
-Members inherit with `edition.workspace = true`, `tokio = { workspace = true }`, and `[lints] workspace = true`. Never write a version number from memory into this file: run `cargo add <crate>` (which takes the latest compatible release) or copy the version already in `Cargo.lock`.
-
+Members inherit with `edition.workspace = true`, `tokio = { workspace = true }`, and `[lints] workspace = true`.
 Enable only the Tokio features the code uses. `features = ["full"]` compiles everything and hides which capabilities a crate depends on.
 
 ## Why the dependencies flow one way

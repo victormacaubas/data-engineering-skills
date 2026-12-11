@@ -161,11 +161,9 @@ Rust's standard library is intentionally minimal, so Decision 2 settles more tha
   - Where retries apply, put `pub fn is_transient(&self) -> bool` on the domain error enum so retry loops never guess.
   - Never use `panic!` / `.unwrap()` for expected runtime failures; reserve `.expect("...")` for proven invariants with the invariant stated.
   - Binaries map outcomes to `std::process::ExitCode` in one place in `main.rs` (e.g., `0` success, `1` runtime failure, `2` usage/clap, `78` config error).
-- **Doc comments (`///` / `//!`):** follow Rustdoc conventions — a one-line summary, then `# Errors`, `# Panics`, `# Safety` (for `unsafe`), and runnable `# Examples` (compiled and run by `cargo test --doc`), plus cancel-safety notes on public `async fn`. Enforced mechanically by Clippy `pedantic`, `missing_docs` on library crates, `cargo test --doc`, and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`. Skip docs when the signature already carries the full contract:
+- **Doc comments (`///` / `//!`):** write them only in a crate whose public API is the product: a published library, or the workspace crate that holds the contracts other crates implement. These are the crates that turn on `missing_docs`. There, a doc comment states the caller's contract that the signature cannot: errors, panics, cancel safety, units, side effects. It does not retell the body, restate the name, or point to an ADR or design doc. In every other crate, write no doc comments, and make items `pub(crate)` unless they are the crate's API. One exception everywhere: an `unsafe fn` has a `# Safety` section (`clippy::missing_safety_doc`). In a product crate the gate checks the format with `missing_docs`, `cargo test --doc`, and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`. A self-describing signature (`pub fn is_empty(&self) -> bool`) gets no doc comment even there. A contract that needs one:
 
 ```rust
-pub fn is_empty(&self) -> bool { ... } // self-describing — no doc comment needed
-
 /// Appends `batch` to the open channel and waits for the server offset.
 ///
 /// Rows are durable once this returns `Ok`. Dropping the future before it
@@ -230,12 +228,15 @@ await_holding_lock = "deny"
 undocumented_unsafe_blocks = "warn"
 # Allow pedantic lints the project deliberately opts out of, each with a reason:
 must_use_candidate = "allow"
+# Doc sections are written only in a product crate, which turns these back on at its root.
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
 ```
 
 - Groups require `priority = -1` so individual lint overrides take effect.
 - Some lints replace a convention that would otherwise go in `AGENTS.md`: `unreachable_pub` (items outside the crate's API are `pub(crate)`) and `clippy::await_holding_lock` (no `std::sync::Mutex` guard across an `.await`). Configure the lint and leave the line out of `AGENTS.md`.
 - If `cargo` on the pinned toolchain has the `[lints.cargo]` table with `unused_dependencies` and `unused_workspace_dependencies`, set both to `"deny"`: a dependency nothing uses is outside the closed set. Confirm it with a deliberate unused dependency, and note in ADR 0007 that it misses a dependency another dependency already brings in.
-- Library crates add `missing_docs = "warn"` in their own `[lints.rust]` (don't enable it workspace-wide if the workspace contains binaries).
+- A product crate (a published library, or the workspace crate that holds the contracts other crates implement) turns the doc lints on at its root with `#![warn(missing_docs, clippy::missing_errors_doc, clippy::missing_panics_doc)]`. Don't enable `missing_docs` workspace-wide if the workspace contains binaries.
 - Code-level exceptions use `#[expect(clippy::lint_name, reason = "...")]`, never `#[allow(...)]`, so stale suppressions fail once no longer needed.
 - Optional minimal `rustfmt.toml` using stable options only (`use_field_init_shorthand = true`, `use_try_shorthand = true`).
 
@@ -324,7 +325,6 @@ Two additions that pay off early:
 
 ```sh
 #!/bin/sh
-# Fails when test-util is in the release graph of the binary. See docs/adr/0006-testing-approach.md.
 set -eu
 tree=$(cargo tree --locked -p <binary-crate> -e normal,features)
 if printf '%s\n' "$tree" | grep -q 'feature "test-util"'; then
@@ -405,8 +405,6 @@ The runner in `references/canaries.md` builds each worktree from cold. Set `CARG
 Write `tests/rules_registry.rs` at baseline time (in the root crate for a single package; in a virtual workspace, in `crates/xtask/tests/rules_registry.rs`, so the YAML dev-dependencies stay out of every product crate). Add dev-only `serde` (with `derive`), `yaml_serde`, and `glob` via `cargo add --dev`, and record them in ADR 0002 as dev tooling.
 
 ```rust
-//! The rule registry's references resolve to files that exist.
-
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -454,7 +452,6 @@ fn pattern_matches(root: &Path, pattern: &str, rule_id: &str) -> bool {
             .unwrap_or_else(|e| panic!("invalid glob {pat} in {rule_id}: {e}"))
             .any(|entry| entry.is_ok())
     };
-    // The `glob` crate treats trailing `/**` as directories only, so also check `/**/*`.
     if let Some(prefix) = pattern.strip_suffix("/**") {
         check(pattern) || check(&format!("{prefix}/**/*"))
     } else {

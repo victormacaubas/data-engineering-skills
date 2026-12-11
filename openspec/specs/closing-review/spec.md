@@ -5,7 +5,7 @@ Defines how the `orchestrate` skill offers, dispatches, and closes the reviews a
 ## Requirements
 
 ### Requirement: A defect audit is offered only on a signal
-At the close of a build, the `orchestrate` skill SHALL offer a defect audit only on an audit signal. The signals are: a slice recorded as `unverified` in a project with a working test environment, a scenario recorded as not covered, a slice at a trust boundary, a slice that adds retry, concurrency, or cache logic, and a slice that needed more than one fix round. The orchestrator SHALL NOT read the tree again to find a signal.
+At the close of a build, the `orchestrate` skill SHALL offer a defect audit only on an audit signal. The signals are: a slice recorded as `unverified` in a project with a working test environment, a scenario recorded as `unverified`, a slice at a trust boundary, a slice that adds retry, concurrency, or cache logic, and a slice that needed more than one fix round. The orchestrator SHALL NOT read the tree again to find a signal.
 
 #### Scenario: Unverified slice
 - **WHEN** a build closes in a project with a working test environment and the tracking artifact marks one slice as `unverified`

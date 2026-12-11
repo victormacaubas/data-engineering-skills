@@ -1,6 +1,6 @@
 # Tooling
 
-A baseline `pyproject.toml` toolchain for projects that do not have one yet. Read this when scaffolding a new project or adding lint/type/test configuration to a repo that has none. When the repo already has tooling config, that config wins (see "How to apply these standards" in the root `SKILL.md`).
+A baseline `pyproject.toml` toolchain for projects that do not have one yet. Read this when scaffolding a new project or adding lint/type/test configuration to a repo that has none.
 
 The stack uses **uv** for environments and dependencies, **Ruff** for linting and formatting, **mypy** for type checking, **pytest** for tests, and **pre-commit** for fast checks before every commit and the full gate before every push. One config file keeps the tools fast and non-overlapping.
 
@@ -11,10 +11,10 @@ The stack uses **uv** for environments and dependencies, **Ruff** for linting an
 Use uv for environment and dependency management. It replaces pip, venv, and pip-tools with one tool and produces a lockfile by default.
 
 ```bash
-uv init my-project          # scaffold pyproject.toml
-uv add boto3 pydantic       # runtime deps
+uv init my-project
+uv add boto3 pydantic
 uv add --dev pytest ruff mypy pre-commit
-uv run pytest               # run inside the managed env, no activate needed
+uv run pytest
 ```
 
 Commit `uv.lock`. The lockfile makes "works on my machine" reproducible: `uv sync` rebuilds the exact environment on any machine.
@@ -45,7 +45,7 @@ select = [
 ]
 ```
 
-This selection mechanically enforces several root-standard rules: import grouping, naming, and the mutable-default footgun. Add `S` (bandit) for security-sensitive codebases. Suppress per-line with `# noqa: <rule>` and a reason, not blanket ignores.
+This selection mechanically enforces several root-standard rules: import grouping, naming, and the mutable-default footgun. Add `S` (bandit) for security-sensitive codebases. Suppress per-line with `# noqa: <rule>`, which names the rule. Do not use blanket ignores.
 
 ## mypy
 
@@ -81,18 +81,6 @@ markers = [
 ```
 
 `--strict-markers` turns a typo'd marker into an error instead of a test that never runs. The `-m` expression is what excludes the two lanes; declaring a marker excludes nothing. Unit tests run everywhere by default. Run the integration lane with `uv run pytest -m integration` only when the user asks, where credentials exist, and the stress lane with `uv run pytest -m stress`; a `-m` on the command line replaces the one in `addopts`. A new lane's marker goes in both the list and the expression.
-
-When the project uses Hypothesis, make the default run repeatable in the root `conftest.py`:
-
-```python
-from hypothesis import settings
-
-settings.register_profile("repeatable", derandomize=True)
-settings.register_profile("search", derandomize=False, max_examples=1000)
-settings.load_profile("repeatable")
-```
-
-`derandomize=True` seeds generation from each test function, so every default run tests the same inputs until the test, Hypothesis, or Python changes. A gate that draws new inputs on each run can fail with no code change. Outside the gate, run `uv run pytest --hypothesis-profile=search` to look for new failing inputs, and add each one it finds to the test as an `@example` so the default run keeps it.
 
 ## import-linter
 
@@ -173,4 +161,4 @@ repos:
         stages: [pre-push]
 ```
 
-`detect-secrets` guards against committing a credential. See `references/security.md` for why even one leak matters. `default_stages` keeps the fast hooks on the commit, and the two local hooks run only before a push. `language: unsupported` (called `system` before pre-commit 4.4) runs the command as written, with no hook environment. Run `uv run pre-commit autoupdate` once to pin each `rev` to its current release, then `uv run pre-commit install`, which installs both the commit and the push hook because of `default_install_hook_types`. After that, update the pins deliberately, and check the hook ids against each repo's current `.pre-commit-hooks.yaml`, since hook repos rename them occasionally.
+`detect-secrets` guards against committing a credential. `default_stages` keeps the fast hooks on the commit, and the two local hooks run only before a push. `language: unsupported` (called `system` before pre-commit 4.4) runs the command as written, with no hook environment. Run `uv run pre-commit autoupdate` once to pin each `rev` to its current release, then `uv run pre-commit install`, which installs both the commit and the push hook because of `default_install_hook_types`. After that, update the pins deliberately, and check the hook ids against each repo's current `.pre-commit-hooks.yaml`, since hook repos rename them occasionally.

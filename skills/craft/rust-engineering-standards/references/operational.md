@@ -36,12 +36,12 @@ struct Cli {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let cli = Cli::parse(); // prints usage and exits with status 2 on bad arguments
+    let cli = Cli::parse();
     let config = match engine_cli::config::load(&cli.config) {
         Ok(config) => config,
         Err(e) => {
-            eprintln!("invalid configuration: {e:#}"); // tracing is not installed yet
-            return ExitCode::from(EXIT_CONFIG);
+            eprintln!("invalid configuration: {e:#}");
+            return ExitCode::from(EX_CONFIG);
         }
     };
     engine_cli::telemetry::init(config.log_format);
@@ -55,10 +55,10 @@ async fn main() -> ExitCode {
     }
 }
 
-const EXIT_CONFIG: u8 = 78; // EX_CONFIG from sysexits.h
+const EX_CONFIG: u8 = 78;
 ```
 
-- **Exit codes mean something to the platform.** `0` is success, `1` a runtime failure, `2` a usage error (clap's default). A distinct code for configuration errors lets an operator tell "bad deploy" from "transient failure" at a glance.
+- **Exit codes mean something to the platform.** `0` is success, `1` a runtime failure, `2` a usage error (clap's default, printed with the usage text by `Cli::parse`). A distinct code for configuration errors (`EX_CONFIG` is 78 in `sysexits.h`) lets an operator tell "bad deploy" from "transient failure" at a glance.
 - `{e:#}` on an `anyhow::Error` prints the whole context chain on one line (`opening slot "engine_1": connection refused`). `{e:?}` prints it as a multi-line report with a backtrace when `RUST_BACKTRACE=1`.
 - **Dry-run is a real mode, not a flag check scattered through the code.** Pass a sink implementation that logs instead of writing; the rest of the pipeline runs unchanged.
 
@@ -77,15 +77,24 @@ pub struct RawConfig {
     pub snowflake: SnowflakeConfig,
 }
 
-pub struct Config { /* validated fields, newtypes where a value has rules */ }
+pub struct Config {
+    pub max_batch_rows: NonZeroUsize,
+    pub max_batch_age: Duration,
+    pub channel_capacity: usize,
+    pub snowflake: SnowflakeConfig,
+}
 
 impl TryFrom<RawConfig> for Config {
     type Error = ConfigError;
     fn try_from(raw: RawConfig) -> Result<Self, Self::Error> {
-        if raw.max_batch_rows == 0 {
-            return Err(ConfigError::Invalid("max_batch_rows must be at least 1"));
-        }
-        // ...
+        let max_batch_rows = NonZeroUsize::new(raw.max_batch_rows)
+            .ok_or(ConfigError::Invalid("max_batch_rows must be at least 1"))?;
+        Ok(Self {
+            max_batch_rows,
+            max_batch_age: raw.max_batch_age,
+            channel_capacity: raw.channel_capacity,
+            snowflake: raw.snowflake,
+        })
     }
 }
 ```

@@ -70,13 +70,14 @@ print_stdout = "warn"
 undocumented_unsafe_blocks = "warn"
 # Pedantic lints this project finds wrong get allowed here, each with a reason:
 must_use_candidate = "allow"   # applied by hand on functions whose result is the point
+missing_errors_doc = "allow"   # doc comments live only in crates whose public API is the product
+missing_panics_doc = "allow"   # same; those crates turn the lint back on at their root
 ```
 
 - **Groups need `priority = -1`** so individual lints listed after them override the group. Clippy's `lint_groups_priority` lint reports a missing priority.
 - **Warnings fail CI**, not the local build: CI runs `cargo clippy ... -- -D warnings`. Local builds stay usable while you work.
-- **`pedantic`** catches real issues for a codebase that cares about quality (casts that truncate, missing `# Errors` and `# Panics` docs, large futures). It also has opinions; allow the ones the project disagrees with in the table above, with a comment, rather than with attributes in the code.
-- **`missing_docs` goes only on the crates whose public API is the product** (a published library, or a workspace's contract crate), never in the workspace table. A member with `[lints] workspace = true` can't add lints to its own `[lints]` table, so turn it on with `#![warn(missing_docs)]` at that crate's root. See SKILL.md, "Comments & Doc Comments", for why it stays off elsewhere.
-- **Exceptions in code** use `#[expect(clippy::lint_name, reason = "...")]`, not `#[allow]`. `expect` warns when the exception is no longer needed, so stale exceptions don't pile up.
+- **`pedantic`** catches real issues for a codebase that cares about quality (casts that truncate, large futures). It also has opinions; allow the ones the project disagrees with in the table above, with a comment, rather than with attributes in the code. The table allows `missing_errors_doc` and `missing_panics_doc`, because doc comments live only in product crates.
+- **`missing_docs` and the two doc lints go only on the crates whose public API is the product** (a published library, or a workspace's contract crate), never in the workspace table. A member with `[lints] workspace = true` can't add lints to its own `[lints]` table, so a product crate turns them on at its root with `#![warn(missing_docs, clippy::missing_errors_doc, clippy::missing_panics_doc)]`. See SKILL.md, "Comments & Doc Comments", for why they stay off elsewhere.
 - `print_stdout` is warned so stray `println!` debugging gets caught; a CLI whose output is stdout puts `#[expect(clippy::print_stdout, reason = "stdout is the command's output")]` on the output function.
 
 ```toml
@@ -90,7 +91,7 @@ Clippy reads the minimum supported Rust version from `rust-version` in `Cargo.to
 ## Tests and coverage
 
 - `cargo test` runs unit, integration, and doc tests.
-- `cargo nextest run` (when the project uses it) runs each test in its own process, in parallel, with clearer output. It **does not run doctests**, so pair it with `cargo test --doc`. Don't configure nextest's retries to hide flaky tests.
+- `cargo nextest run` (when the project uses it) runs each test in its own process, in parallel, with clearer output. Don't configure nextest's retries to hide flaky tests.
 - Coverage with `cargo llvm-cov` (when the project uses it). Coverage shows untested code; it doesn't show tested behavior. Don't chase a number with tests that assert nothing.
 - `cargo doc --no-deps` with `RUSTDOCFLAGS="-D warnings"` catches broken intra-doc links (``[`SinkError::Throttled`]``) in CI.
 

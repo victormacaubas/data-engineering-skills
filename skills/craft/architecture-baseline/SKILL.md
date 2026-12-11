@@ -338,13 +338,13 @@ The staleness test is not the one `AGENTS.md` uses here, since this document is 
 
 The seam interfaces, error types, and domain types written above carry the first docs this repo will have, which makes them the ones every later module imitates. Settle the rule while there are eight of them rather than eight hundred.
 
-Put the format in the gate (see the active language pack: Google style + Ruff `pydocstyle` in Python; Rustdoc `///` + Clippy `pedantic`/`missing_docs` + `cargo doc` in Rust).
+Put the format in the gate (see the active language pack: Google style + Ruff `pydocstyle` in Python; Rustdoc `///` + `missing_docs` + `cargo doc` in a Rust product crate only: a published library, or the workspace crate that holds the contracts other crates implement. Other Rust crates get no doc comments).
 
 **A doc comment serves the caller.** What to pass, what comes back, what errors or panics can occur, and any constraint the signature cannot express — a unit, a timezone, whether an argument is mutated, whether calling twice is safe, whether an async call is cancel-safe, or `# Safety` invariants for `unsafe`. That is the whole job.
 
 What it is not is the ADR: not the reasoning, not the alternatives, not where this sits in the layer map. A paraphrase of a decision inside a doc comment drifts from the ADR silently, because nothing checks one against the other. Someone who wants to know *why* the seam exists is one grep from the ADR. Someone reading the interface wants to know what to implement.
 
-And a doc comment the signature already gave is worse than none, because it is a line to maintain that carries nothing. The format goes in the gate; the caller-facing content rule goes in `AGENTS.md`, because no linter can tell a contract from a story. Under that rule, put one bad and one good example of a comment and a doc comment. An agent matches an example more reliably than it applies a rule, and the bad example shows the failure it would otherwise produce: the comment that narrates, or that retells the ADR.
+And a doc comment the signature already gave is worse than none, because it is a line to maintain that carries nothing. The format goes in the gate; the caller-facing content rule goes in `AGENTS.md`, because no linter can tell a contract from a story. Under that rule, put one bad comment, one bad doc comment, and one good doc comment. There is no good comment example, because the rule allows no comment beyond a tool directive, a `TODO`, or one the user asks for. An agent matches an example more reliably than it applies a rule, and the bad examples show the failure it would otherwise produce: the comment that narrates, or the doc comment that retells the ADR.
 
 ---
 
@@ -356,6 +356,7 @@ If the project uses OpenSpec, write `openspec/config.yaml` before the handoff:
 
 - a `context` that points to `AGENTS.md` and `docs/rules.yaml`
 - the new-test case list from Decision 6 under `rules.specs`, where OpenSpec gives it to the author of every spec delta, which is the moment it's needed
+- a `rules.design` entry that makes each design name each new module, class, layer, and dependency, and the scenario it serves
 - a `rules.tasks` entry that makes the definition of done the last tasks of every change, and gives each new contract a fail-once task or a canary
 
 **The repo is the handoff.** The contracts are in the build/lint config, the error taxonomy and seam interfaces are real files, the rules a tool checks are in its config, the structural rules only review catches are in `docs/rules.yaml`, the conventions are in `AGENTS.md` (which points every agent at the registry), the run-the-program check is in `.claude/skills/verify/SKILL.md`, and the reasoning is in the ADRs. Don't restate any of it at the end; a second copy of something already checkable is the exact failure these seven decisions exist to avoid. `docs/ARCHITECTURE.md` is the one addition, aimed at the reviewer rather than the builder: what this system is in a page, and which ADR bears on the change in front of them.

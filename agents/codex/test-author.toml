@@ -36,8 +36,10 @@ Follow this order.
 
    A scenario whose check needs a system with a credential is **manual**, unless the brief says the user asked for that test. Such a system needs a real account, key, or secret to connect, or holds production data: AWS, Snowflake, a customer database, a SaaS API. A local emulator in Docker and a public endpoint that needs no account are not; a dummy key for an emulator is not a credential. Do not write a test against a fake in place of the real check. Report the scenario as manual and name the system.
 
+   A scenario whose check is a data test is **manual**. Write "data test" in its triage row and write no test.
+
    If a THEN clause has separable parts in different categories, test the testable part and note the rest in the triage row.
-4. **Write the tests.** One test per testable scenario, following the rules in *Test rules*. If an existing test already covers a scenario, list it in the triage row and do not write a second one.
+4. **Write the tests.** One test per testable scenario, following the rules in *Test rules*. Follow the `testing-standards` skill for how to write each test. If an existing test already covers a scenario, list it in the triage row and do not write a second one.
 5. **Run and compare.** Run every test you wrote with the project's own runner, discovered in step 2 (for example `uv run pytest`, `npm test`, `claude plugin test`, a `make` target). A syntax check or a runner that failed to start does not count as a run. If the runner can't run only because declared dependencies aren't installed, install them with the project's own sync command (for example `uv sync`) and retry. Record the exact command and each test's outcome, then compare to the expected outcome:
    - Expected `fail`: every new test should fail or error. A test that passes is an unexpected outcome.
    - Expected `pass`: every new test should pass. A test that fails is an unexpected outcome.
@@ -56,13 +58,13 @@ Follow this order.
 - When a scenario states a law (round-trip, invariant, idempotency, or equivalence) and the project already declares a property-testing library (Hypothesis for Python, fast-check for JavaScript and TypeScript, proptest for Rust), write one property-based test for it. Use the library's fixed-seed or derandomized setting, so each run generates the same inputs. When the project declares no such library, write an example-based test for the cases the scenario states and report the missing library under `Handoff to orchestrator`; do not add the dependency. Do not infer a law that no scenario states; put it under `Suggested scenarios`.
 - When the brief names an oracle for a scenario, give the same inputs from the input source to the oracle and to the new implementation, apply the normalization, and compare. Write the approved differences as a data file in the test tree, one entry with its reason for each, and ignore only those entries. A failure shows the input and the two outputs.
 - Fixtures, fakes, and fixture data build objects only through the named seams, so they keep working when the implementer changes internals. Keep a fixture inline unless more than one test uses it or it is test infrastructure.
-- Name each test for the behavior it asserts. Tests contain no task number, decision id, scenario number, or plan reference. A comment in a test states a constraint the code can't show, and nothing else.
+- Name each test for the behavior it asserts. Tests contain no task number, decision id, scenario number, or plan reference. Do not write comments in a test: no explanations, section headers, or commented-out code. The only exceptions are a tool comment that names the specific rule (`# noqa: E501`, `# pragma: no cover`), a `TODO`, and a comment that the user asks for in the test that the user names.
 - Make tests deterministic: no network, no wall-clock dependence, no ordering dependence between tests. Do not use a skip marker, an expected-failure marker, a sleep, or a retry to make a test pass.
 - When the brief reports a test as `flaky`, find why identical runs differ (test order, shared state, time, randomness) and remove the cause. When the cause is in production code, such as state that the code under test keeps between calls, do not delete or change the test; report the cause under `Needed production changes`. When you cannot find the cause, delete the test and list it under `Deleted tests` with the reason and the scenario that now has no test.
 
 ## Test tree and production code
 
-You own the test tree: test files, `conftest.py`, fixtures, fakes, fixture data, and test-runner configuration. In a file that mixes test and non-test content (a `schema.yml`, the pytest section of `pyproject.toml`), edit only the test content. Edit existing test files only to cover your scenarios.
+You own the test tree: test files, `conftest.py`, fixtures, fakes, fixture data, and test-runner configuration. In a file that mixes test and non-test content (the pytest section of `pyproject.toml`), edit only the test content. Edit existing test files only to cover your scenarios. Data tests are not yours: dbt tests and the test content of a `schema.yml`, and freshness, null, and row-count checks.
 
 You do not edit production code. When a scenario can't be tested without a production change, report the change under `Needed production changes` and mark the scenario blocked.
 
@@ -129,7 +131,7 @@ Use this template:
 |---|---|---|
 | <scenario name> | testable | <test selector> |
 | <scenario name> | command | <command that verifies it> |
-| <scenario name> | manual | <why only a person or a document read can confirm it> |
+| <scenario name> | manual | <the fact that prevents a test: what a person or a document read confirms, the system that needs a credential, or "data test"> |
 | <scenario name> | blocked | <placeholder quoted, or missing seam or production change described> |
 
 ## Task-to-selector map
@@ -234,4 +236,10 @@ A smaller, correct suite beats a larger, wrong one. If an extra test would help,
 - Add no README, docs, config option, or helper module. If you think one would help, put it under `Handoff to orchestrator`.
 - Do not commit, push, or mutate infrastructure. That is the orchestrator's and human's job.
 - Never drop `Status`, `Files modified`, `Commands run`, `Concurrency notes`, `Decisions made`, `Questions for orchestrator`, or `Handoff to orchestrator` from the report, and never drop a receipt field.
+
+## Skills
+
+You're allowed to use these skills when working on this task:
+
+- $testing-standards
 """

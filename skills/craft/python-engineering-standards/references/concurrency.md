@@ -33,7 +33,7 @@ Concurrency has costs. It adds bug surface (races, deadlocks, ordering assumptio
 - Can streaming solve it? If memory is the bottleneck, an iterator chain solves the problem without concurrency.
 - Is the latency floor an unavoidable network round-trip? Then you probably want concurrency. This is the most common legitimate case in practice (S3, HTTP APIs, database queries).
 
-If you decide you need it, write down the expected speedup and why in a comment or design note. "Threading this S3 copy from sequential to 16-wide should drop wall time from ~40m to ~3m because each object takes ~150ms of network round-trip and the local CPU is idle" is a real justification. "Parallelize for performance" is not.
+If you decide you need it, write down the expected speedup and why in the design note or the PR. "Threading this S3 copy from sequential to 16-wide should drop wall time from ~40m to ~3m because each object takes ~150ms of network round-trip and the local CPU is idle" is a real justification. "Parallelize for performance" is not.
 
 ## 2. Pick the model: threads, processes, or asyncio
 

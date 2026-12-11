@@ -1,6 +1,6 @@
 ---
 name: rust-engineering-standards
-description: Canonical Rust coding standards — ownership and types, Clean Code applied to Rust, doc comments, error handling, memory and allocation without a garbage collector, async and concurrency with Tokio, performance for high-throughput streaming, unsafe, security, testing, and the tells that make code read as machine-generated. Use whenever you write, review, or refactor Rust of any kind — streaming engines, services, CLIs, libraries, connectors, benchmarks, Cargo workspaces, build scripts. Consult it before writing rather than fixing style afterward, even for a small function.
+description: Canonical Rust coding standards — ownership and types, Clean Code applied to Rust, doc comments, error handling, memory and allocation without a garbage collector, async and concurrency with Tokio, performance for high-throughput streaming, unsafe, security, and the tells that make code read as machine-generated. Use whenever you write, review, or refactor Rust of any kind — streaming engines, services, CLIs, libraries, connectors, benchmarks, Cargo workspaces, build scripts. Consult it before writing rather than fixing style afterward, even for a small function.
 ---
 
 # Rust Engineering Standards
@@ -15,7 +15,7 @@ Read the project first: `Cargo.toml` (and the workspace root's), `Cargo.lock`, `
 
 **Check APIs, don't recall them.** Crate APIs change between releases, and a plausible call from an older version reads exactly like a correct one. Before you write a call signature, a trait bound, or an error type for a third-party crate, find its version in `Cargo.lock` and read that version's docs on docs.rs. Also check the enabled feature flags in `Cargo.toml`: many items exist only behind a feature (`tokio`'s `test-util`, `tracing-subscriber`'s `json`, `tokio-util`'s `rt`), and code that compiles in one crate fails in the next.
 
-**Public vs. private.** An item is public API when code outside its crate can reach it: `pub` and re-exported from the crate root, or part of a `pub` item's signature. `pub(crate)`, `pub(super)`, and private items are internal. Apply documentation and type rigor in proportion: most at public edges, less ceremony inside. Default to the narrowest visibility that works, because widening visibility later is free and narrowing it is a breaking change.
+**Public vs. private.** An item is public API when code outside its crate can reach it: `pub` and re-exported from the crate root, or part of a `pub` item's signature. `pub(crate)`, `pub(super)`, and private items are internal. Apply type rigor in proportion: most at public edges, less ceremony inside. Default to the narrowest visibility that works, because widening visibility later is free and narrowing it is a breaking change.
 
 **Done means a real check passed.** When you change code, run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` (with the project's own flags if it has them), and the tests that exercise the change (`cargo test`, or `cargo nextest run` plus `cargo test --doc`, because nextest does not run doctests). `cargo check` alone does not count when tests exist, and neither does a command that failed to start. If no real check can run, say which one you did not run and why, instead of reporting the change as done.
 
@@ -27,11 +27,11 @@ The deeper material lives in `references/`. Read the file that covers the task a
 
 **Read `references/concurrency.md`** before you write anything with `async`, Tokio tasks, channels, `select!`, locks, atomics, `spawn_blocking`, signals, worker pools, or shutdown logic. The Async & Concurrency section below is the floor, not the standard.
 
-**Read `references/performance.md`** when the code is on a hot path (per-event or per-row work), when the task names throughput, latency, or memory targets, or before you add a benchmark, a custom allocator, `#[inline]`, or a zero-copy type such as `Bytes` or an Arrow array. It also holds the full memory and allocation standard.
+**Read `references/performance.md`** when the code is on a hot path (per-event or per-row work), when the task names throughput, latency, or memory targets, or before you add a benchmark, a custom allocator, `#[inline]`, or a zero-copy type such as `Bytes` or an Arrow array. It also holds the full memory and allocation standard and the release profiles.
 
 **Read `references/layout.md`** when you start a crate or workspace, add a crate to a workspace, or decide which module a new file belongs in. It holds the full trees for each archetype (streaming engine workspace, service, CLI, library).
 
-**Read `references/operational.md`** when you build a binary that runs as a job or service rather than a library someone imports: CLI parsing and exit codes, layered config, secrets, tracing setup, metrics and health checks, checkpoints and idempotency, release profiles, and container images. This file covers none of those in depth, so that reference is their only home. If a task lands there and you have not opened it, you are answering from memory.
+**Read `references/operational.md`** when you build a binary that runs as a job or service rather than a library someone imports: CLI parsing and exit codes, layered config, secrets, tracing setup, metrics and health checks, checkpoints and idempotency, and container images. This file covers none of those in depth, so that reference is their only home. If a task lands there and you have not opened it, you are answering from memory.
 
 **Read `references/security.md`** when the task touches credentials, SQL, network endpoints, TLS, deserialization of external input, subprocesses, file permissions, paths from external input, or a new dependency. The Security section below sets the floor.
 
@@ -48,28 +48,27 @@ The deeper material lives in `references/`. Read the file that covers the task a
 
 ## Comments & Doc Comments
 
-Documentation depth scales with API surface: what a reader outside the module needs to use the item correctly. A comment earns its space by carrying what the code cannot say. Where names and types already say it, prose competes with them.
+Do not write comments in code. This includes explanations, section headers, and commented-out code. Three exceptions:
 
-One test settles most cases: **would a reader six months from now, who has never seen the plan or the PR, need this line?** A hidden constraint passes. A pointer to a document that no longer exists does not.
+- `// SAFETY:` directly above an `unsafe` block, which clippy's `undocumented_unsafe_blocks` lint checks. A lint exception is the attribute `#[expect(lint, reason = "...")]`, not a comment.
+- A `TODO` comment. A workaround for an upstream bug is a TODO that names it: `// TODO(tokio#1234): drop when fixed`.
+- A comment that the user asks for, only in the code that the user names.
 
-**Don't cite the plan that produced the code.** No design-doc decision IDs (`// D1:`, `(design D3)`), task numbers (`// task 3.2`, `// per tasks.md step 4`), or review references (`// per review feedback`). The plan is archived when the change ships, so the pointer dies. Its labels are not unique either, so `D1` in one module can lead a reader to an unrelated `D1`. **Write the reason, not the pointer:**
+Comments in config files (TOML, YAML, INI) are not covered. If a comment feels needed, rename, add a type, or extract a function.
 
-```rust
-// pgoutput sends an unchanged TOAST column as a marker, not a value, so keep the old one.   ← survives archival
-// D4: handle toast                                                                        ← dead reference
-```
+These are the comments that agents write most. None of them passes:
 
-References to durable sources are fine: `#[expect(clippy::cast_possible_truncation, reason = "...")]`, an upstream issue in a workaround (`// workaround for tokio#1234; remove when fixed`).
+- **A plan citation.** `// D1:`, `// design D3`, `// task 3.2`, `// per tasks.md step 4`, `// per review feedback`. The plan is archived when the change ships, so the pointer dies. Its labels are not unique either, so `D1` in one module can lead a reader to an unrelated `D1`.
+- **What the next lines do.** `// check the fence before writing` above `fence.check()?`.
+- **History.** `// changed from a timestamp check`, `// previously`, `// for now`, `// added for the CDC flow`. Version control holds the history.
+- **A story in steps.** `// first we..., then we..., finally...`. If the steps are real seams, extract functions with those names.
+- **The author, or code that is commented out.** Delete dead code.
 
-**Public items** get a `///` doc comment when any of these hold:
+**Doc comments.** Write `///` and `//!` only in a crate whose public API is the product: a published library, or the workspace crate that holds the contracts other crates implement. These are the crates that turn on `missing_docs`. There, a doc comment states the caller's contract that the signature cannot: errors, panics, cancel safety, units, side effects. It does not retell the body, restate the name, or point to an ADR or design doc. In every other crate, write no doc comments, and make items `pub(crate)` unless they are the crate's API. One exception everywhere: an `unsafe fn` has a `# Safety` section (`clippy::missing_safety_doc`).
 
-- the item has side effects beyond its return value;
-- it returns an error the caller is expected to handle — add an `# Errors` section that names the cases;
-- it can panic — add a `# Panics` section that names the condition;
-- it is `unsafe` — add a `# Safety` section that states what the caller must uphold;
-- its semantics are not obvious from the signature: bound inclusivity, empty-input behavior, ordering, units, whether it blocks, whether it is cancel-safe.
+A product crate turns on `missing_docs`, `clippy::missing_errors_doc`, and `clippy::missing_panics_doc` at its root (see `references/tooling.md`). Where correct use is not obvious, add `# Examples` with a runnable doctest: `cargo test` compiles and runs it, so it cannot rot silently.
 
-If the name and the types fully describe the contract, skip it. `fn is_empty(&self) -> bool` needs nothing. `async fn flush(&mut self) -> Result<(), SinkError>` looks just as simple and needs a doc comment, because the signature does not say whether a failed flush keeps the buffered rows, or whether dropping the future mid-flight loses them.
+This is a doc comment in a product crate. It states what the signature does not: durability, cancel safety, and the cases of the error.
 
 ````rust
 /// Appends `batch` to the open channel and waits for the server offset.
@@ -86,27 +85,6 @@ If the name and the types fully describe the contract, skip it. `fn is_empty(&se
 pub async fn append(&mut self, batch: &RecordBatch) -> Result<Offset, SinkError> {
 ````
 
-Add `# Examples` with a runnable doctest on public items whose correct use is not obvious; doctests are compiled and run by `cargo test`, so they cannot rot silently.
-
-**Turn on `missing_docs` only where the public API is the product**: a published library, or the crate in a workspace that holds the contracts other crates implement. The lint forces a doc comment on every public item, so where the rules above say to skip one, it produces filler (`/// Returns the epoch.`). In other crates, make items `pub(crate)` unless they are part of the crate's API (see `references/tooling.md`).
-
-**A rule has one home.** When a rule lives in a durable project document (an ADR, a rules registry, a contributor guide), code and doc comments link to it and don't copy it. A copied rule drifts from its source, and the reader can't tell which version is true. The doc comment states the item's contract; the rule and its reasons stay in their document:
-
-```rust
-/// The fencing epoch this task holds. See ADR 0008.                    ← contract plus a link
-/// Returns the epoch. The epoch increments on each takeover, and every  ← signature restated,
-/// commit must be conditional on it so that only one task writes.      ← rule copied
-```
-
-**`//!` crate and module docs need a reason to exist.** Keep one when it explains the module's public shape, an invariant that spans the module, or context a caller needs first. Skip a summary that restates the module name.
-
-**Inline `//` comments explain why, not what.** Reserve them for hidden constraints, invariants, workarounds tied to a specific bug or upstream behavior, and anything that would surprise a reader. If a comment feels needed, first ask whether a better name, a newtype, or an extracted function removes the need. These never pass:
-
-- **What the next lines do.** `// check the fence before writing` above `fence.check()?`. The code already says it.
-- **History.** `// changed from a timestamp check`, `// previously`, `// now we`, `// for now`, `// added for the CDC flow`. Version control holds the history; the comment holds only what is true of the code as it stands.
-- **A story in steps.** `// first we..., then we..., finally...`. If the steps are real seams, extract functions with those names.
-- **The author, or code that is commented out.** Delete dead code; version control keeps it.
-
 ## Clean Code, Applied to Rust
 
 These come from Robert C. Martin's *Clean Code*, adjusted where Rust has a better tool than the Java the book was written for.
@@ -115,11 +93,11 @@ These come from Robert C. Martin's *Clean Code*, adjusted where Rust has a bette
 
 **Functions do one thing, at one level of abstraction.** A function that reads a config file, opens a connection, and parses a row mixes three levels. Read top to bottom like a newspaper: public entry points first, then the functions they call, each one level more detailed (the stepdown rule). Size is a symptom, not the rule: a function that scrolls past about 50 lines usually does more than one thing, but a `match` over twelve real variants is long and still does one thing.
 
-**Few arguments.** Zero to two is the ideal. Three needs a reason. Past that, the arguments travel together and want a struct. Rust has no keyword arguments, so a positional `bool` is a bug waiting to happen:
+**Few arguments.** Zero to two is the ideal. Three needs a reason. Past that, the arguments travel together and want a struct. Rust has no keyword arguments, so a positional `bool` is a bug waiting to happen. The first call below hides which flag is which; the second reads itself:
 
 ```rust
-writer.flush(true, false);              // which flag is which?
-writer.flush(Durability::Sync, Retry::Never);  // reads itself
+writer.flush(true, false);
+writer.flush(Durability::Sync, Retry::Never);
 ```
 
 Replace a flag argument with an enum, or split the function in two (`flush_sync` / `flush_async`) when the branches share little.
@@ -162,7 +140,7 @@ Code can follow every rule above and still read as though a generator wrote it. 
 - **Placeholder names.** `process_data`, `handle`, `do_work`, `Manager`, `utils.rs`, `helpers.rs`, `common.rs`. Name what it handles: `decode_wal_record`, `checkpoint.rs`. A short name is fine where the type supplies the noun (`batch: RecordBatch`) or the code is generic.
 - **Entry and exit logging on every function.** `info!("starting flush")` / `info!("flush done")` everywhere. Put a `#[tracing::instrument]` span on the operations worth tracing and log events a human reads during an incident.
 - **Uniform rhythm.** Every function the same length, every doc comment the same four sections, every error mapped the same way. Problems vary, so code varies.
-- **A test for every line.** One test per getter, constructor, and branch, each a near copy of the last. Tests follow the behavior a change adds (see Testing), not the number of functions it touches.
+- **A test for every line.** One test per getter, constructor, and branch, each a near copy of the last. Tests follow the behavior a change adds, not the number of functions it touches.
 - **Files nobody asked for.** A `README.md` per crate, an `examples/` directory, a `prelude.rs` for three items, a `constants.rs` holding one value, a feature flag the task did not need.
 
 When you finish a function, ask: would I defend each line to a reviewer? A line you would defend with "it seemed thorough" is a candidate for deletion.
@@ -240,6 +218,13 @@ SOLID, in Rust terms:
 
 And the broader habits: **DRY** (extract repeated logic and constants), **YAGNI** (no speculative abstraction), **fail fast** (validate at the boundary so bugs surface near their cause), **prefer immutability** (`let` over `let mut`, `&` over `&mut`, return new values from transforms), **explicit over implicit** (named constants, newtypes, enums over flags), and **trust the type system** (don't re-validate what a type already guarantees; validate at system boundaries).
 
+Before you write new code, use the first option that works:
+
+1. Code already in the workspace.
+2. `std`.
+3. A crate already in `Cargo.lock`.
+4. New code.
+
 ## Dependency Injection & Testability
 
 A type that builds its own HTTP client or database pool can only be tested against the real thing. A type that receives its collaborators is easy to test. **Pass dependencies in.**
@@ -269,14 +254,11 @@ impl<K: Sink, C: Clock> Batcher<K, C> {
     }
 }
 
-// composition root (main.rs)
 let sink = SnowflakeSink::connect(&config.snowflake).await?;
 let batcher = Batcher::new(sink, SystemClock, config.max_rows, config.max_age);
 ```
 
 Tests pass a fake sink that records batches and a fake clock they advance by hand. No network, no sleeping.
-
-**`async fn` in traits** works for static dispatch but such traits cannot be used as `dyn Trait`. If you need `Box<dyn Sink>` with async methods, check what the project already uses (the `async-trait` crate, or methods returning boxed futures) before choosing.
 
 **Time and randomness are dependencies.** Code that reads the clock takes a `Clock` (or a `now` parameter); code that needs randomness takes a seeded RNG. In Tokio tests, `#[tokio::test(start_paused = true)]` makes `tokio::time` deterministic.
 
@@ -327,12 +309,12 @@ Rust has no garbage collector. Every value is freed when its owner goes out of s
 Every resource with paired setup and teardown — a file, a socket, a connection, a lock, a temp directory, a replication slot lease — is owned by a value whose `Drop` releases it. Don't write `close()` calls that an early `return` or a `?` can skip.
 
 - Lock guards release on drop. Keep the guard's scope as small as the critical section.
-- **`Drop` cannot be async and cannot return an error.** When release needs I/O that can fail or must be awaited (flush a sink, commit a final checkpoint, close a remote channel), give the type an explicit `async fn close(self) -> Result<(), E>` that consumes it, call it on every normal path, and keep `Drop` as a best-effort fallback that logs. Document that callers must call `close`.
+- **`Drop` cannot be async and cannot return an error.** When release needs I/O that can fail or must be awaited (flush a sink, commit a final checkpoint, close a remote channel), give the type an explicit `async fn close(self) -> Result<(), E>` that consumes it, call it on every normal path, and keep `Drop` as a best-effort fallback that logs.
 - A temp directory is a `tempfile::TempDir` (where the project uses it) that removes itself on drop, not a path you remember to delete.
 
 ## Logging & Observability
 
-Use `tracing`, not `println!` or `eprintln!`, in committed code. `println!` has no level, timestamp, span, or filter. It is fine in a CLI whose stdout is its output (JSON, a table) and in a one-off example.
+Use `tracing`, not `println!` or `eprintln!`, in committed code. `println!` has no level, timestamp, span, or filter. It is fine in a CLI whose stdout is its output (JSON, a table) and in a one-off example. `eprintln!` is fine for an error before the subscriber is installed.
 
 - **Structured fields, not formatted strings.** `info!(table = %name, rows, "snapshot complete")`, not `info!("snapshot of {} complete: {} rows", name, rows)`. Fields can be filtered and aggregated; interpolated text cannot.
 - **Spans carry context.** Put `#[tracing::instrument(skip_all, fields(connector = %self.name))]` on operations worth tracing, so every event inside carries the connector, table, or run id without repeating it. Use `skip_all` or `skip(...)` so large arguments and secrets are not recorded.
@@ -367,7 +349,7 @@ Read `references/concurrency.md` before you write async or concurrent code. The 
 
 - **`unsafe_code` is forbidden by default**, through the workspace lint or `#![forbid(unsafe_code)]` in each crate root. Nearly every task in this domain has a safe solution with the same performance.
 - When a crate genuinely needs `unsafe` (FFI, a measured hot path the safe version cannot match), isolate it in one small module with a safe API around it, and lift the forbid only there.
-- Every `unsafe` block has a `// SAFETY:` comment directly above it that states why each requirement of the operation holds. Every `unsafe fn` has a `# Safety` doc section stating what the caller must uphold.
+- Every `unsafe` block has a `// SAFETY:` comment directly above it that states why each requirement of the operation holds. Clippy's `undocumented_unsafe_blocks` lint checks it. Every `unsafe fn` has a `# Safety` doc section stating what the caller must uphold.
 - Run the tests that cover `unsafe` code under Miri (`cargo +nightly miri test`) where the code allows it.
 - A dependency's `unsafe` is your risk too; see `references/security.md` on reviewing new crates.
 
@@ -383,16 +365,3 @@ Every codebase has this floor:
 - **New dependencies are reviewed.** Build scripts and procedural macros run arbitrary code on every build machine. Check maintenance, downloads, and `unsafe` use before adding a crate, and run the project's `cargo deny` / `cargo audit` checks.
 
 When the task touches credentials, auth, endpoints, file permissions, external paths, or dependencies, read `references/security.md` for the full standard.
-
-## Testing
-
-- **Each test has a reason: a requirement, or a fixed bug.** Test the behavior a change adds or changes, through the public API of the crate or the seam, with one test per scenario. When the project uses spec-driven development (OpenSpec or similar), the scenarios in the change's spec delta set the tests: one test per scenario, named after it. A bug fix adds one regression test that fails before the fix. Don't write tests for constructors, getters, builders, `Display` output, or delegation with no logic. More tests are not better tests: each one costs time to run and to keep up to date, and near copies hide the one that matters.
-- **Unit tests live next to the code** in a `#[cfg(test)] mod tests { use super::*; ... }` block at the bottom of the module, so they can reach a private function whose logic earns its own test (a parser, an encoding) when the public API can't reach it cheaply. **Integration tests** live in `tests/` and use only the public API.
-- **Inject the dependency, fake the dependency.** A fake `Sink` that records batches and a fake `Clock` you advance beat a mocking framework, and beat patching. Unit tests make no network calls; put tests that need real infrastructure behind `#[ignore]` or a cargo feature, and say how to run them. A test that needs a system with a credential (a real cloud account, Snowflake, a customer database) is written and run only when the user asks; a scenario that only such a system can check gets no test and is recorded as unverified. A local emulator in Docker needs no ask.
-- **Deterministic time.** Use `#[tokio::test(start_paused = true)]` and `tokio::time::advance` (Tokio's `test-util` feature) instead of real sleeps.
-- **Consider every edge case; test the ones that are part of the behavior**: empty input, one element, exactly at the batch limit, one past it, a full channel, a closed channel, a dropped future mid-flush, retry exhaustion, a partial batch failure, a malformed record, a config missing a required key. A case that matters is a scenario and gets a test. With spec-driven development, go through this list when you write the spec, not when you write the tests.
-- **Property-based tests where a law holds for every input**: a round-trip (`decode(encode(r)) == r`), an invariant (a batcher never emits more than `max_rows`), idempotency, or equivalence with a simple reference implementation. Use `proptest` when the project declares it; when it doesn't, write example-based tests and recommend it to the user rather than adding the dependency. A property test replaces the example tests it covers; keep an example test only for a case a reader needs to see spelled out.
-- **Benchmarks** for code with a throughput or latency target live in `benches/` (Criterion, `harness = false`) and run against release builds. A benchmark is not a test; it does not replace one.
-- **Fix a flaky test; don't mask it.** A test that varies between identical runs has a cause: shared state, real time, unseeded randomness, a race, task scheduling order, or the network. Find and fix it. Don't add `#[ignore]`, a sleep, or a retry to make it pass. If you cannot find the cause, delete the test and record why and which behavior now has no test.
-- **Name tests by what they assert**: `flush_emits_partial_batch_when_max_age_elapses`, not `test_flush_2`.
-- **Don't game the tests.** No special cases that exist only to make a test pass. If a test is wrong, say so instead of working around it.

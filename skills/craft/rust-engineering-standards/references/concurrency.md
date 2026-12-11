@@ -48,7 +48,7 @@ Async is cooperative: a task gives up its worker thread only at an `.await`. Tha
 `tokio::spawn` starts a task that runs independently. The future must be `Send + 'static`: it owns its data (move it in, or clone an `Arc`) and holds nothing across an `.await` that cannot cross threads.
 
 - **Every task has an owner that awaits it.** Keep the `JoinHandle`, or spawn into a `tokio::task::JoinSet` (or `tokio_util::task::TaskTracker`). A task that panics or returns an error is otherwise silent: the panic is caught by the runtime and reported only through the `JoinHandle` as a `JoinError`.
-- **Dropping a `JoinHandle` does not stop the task.** It detaches it. Stop a task with `handle.abort()`, a `CancellationToken`, or by closing the channel it reads from. Detaching is a decision; write the reason.
+- **Dropping a `JoinHandle` does not stop the task.** It detaches it. Stop a task with `handle.abort()`, a `CancellationToken`, or by closing the channel it reads from. Detaching is a decision; the reason goes in the PR or the design note, and a named `JoinSet` or `TaskTracker` shows the intent in code.
 - **Check what the join returns.** `JoinError::is_panic()` means a bug — log it and fail the run. `is_cancelled()` means you aborted it. The task's own `Result` is inside the `Ok`.
 
 ```rust
@@ -121,13 +121,13 @@ When state must be shared:
   let next = {
       let mut state = self.state.lock().expect("state mutex is never poisoned by a panic we allow");
       state.take_next()
-  }; // guard dropped here
+  };
   self.sink.write(&next).await?;
   ```
 
 - **`RwLock`** helps only when reads vastly outnumber writes and reads are long enough to matter. Under write contention it is slower than a `Mutex`. Measure.
 - **Atomics** for counters and flags: `AtomicU64::fetch_add(1, Ordering::Relaxed)` for a metric counter. Use `Acquire`/`Release` when one thread publishes data that another reads through the atomic. If you cannot explain why a weaker ordering is correct, use `SeqCst`.
-- **Lock ordering.** When code takes two locks, every path takes them in the same order. Document the order where the locks are defined.
+- **Lock ordering.** When code takes two locks, every path takes them in the same order. Make the order visible in the types, for example one struct that owns both locks and a single method that takes them in order. The reason goes in the PR or the design note.
 - **Mutex poisoning.** A `std::sync::Mutex` is poisoned when a thread panics while holding it, and `lock()` returns `Err`. Decide per mutex: propagate the panic with `expect` naming why, or recover with `into_inner` when the protected data cannot be left inconsistent.
 
 ## 8. Blocking and CPU-bound work
@@ -139,7 +139,7 @@ When state must be shared:
   let (tx, rx) = oneshot::channel();
   rayon::spawn(move || {
       let encoded = encode_batch(&rows);
-      let _ = tx.send(encoded); // receiver gone means the caller stopped waiting
+      let _ = tx.send(encoded);
   });
   let encoded = rx.await.map_err(|_| PipelineError::EncoderStopped)?;
   ```
@@ -153,7 +153,7 @@ When state must be shared:
 
 - A method is **cancel-safe** when dropping it before completion loses nothing. Tokio documents this per method. `mpsc::Receiver::recv`, `time::sleep`, `CancellationToken::cancelled`, and `AsyncReadExt::read` are cancel-safe. `AsyncReadExt::read_exact`, `read_to_end`, and `AsyncWriteExt::write_all` are not: a partial read or write is lost.
 - `mpsc::Sender::send` in a `select!` that loses does not deliver the message, and the message is dropped with the future. When you must not lose it, take capacity first with `sender.reserve().await` in the `select!`, then `permit.send(msg)` after it wins.
-- **Your own `async fn` is cancel-safe only if every `.await` in it is a safe place to stop.** A function that pops a row from a buffer and then awaits a write loses the row when it is dropped between the two. Document cancel safety on public async functions (see the doc-comment rules in `SKILL.md`).
+- **Your own `async fn` is cancel-safe only if every `.await` in it is a safe place to stop.** A function that pops a row from a buffer and then awaits a write loses the row when it is dropped between the two. Cancel safety is documented only in a product crate (see the doc-comment rules in `SKILL.md`). Elsewhere a test or the type shows it.
 - **Don't recreate a long future on every loop iteration.** A future created inside `select!` starts over each time. Create it once before the loop, pin it with `tokio::pin!` (or `std::pin::pin!`), and poll `&mut fut` in the arm.
 - **`biased;`** as the first line polls arms in written order instead of randomly. Use it when one arm must win ties — a shutdown signal before more work — and know that a busy higher arm can starve the lower ones.
 - **Preconditions disable an arm**: `() = sleep_until(deadline), if has_deadline => ...`. The future expression is still evaluated even when the precondition is false, so it must not panic (see section 12).
@@ -190,9 +190,8 @@ async fn wait_for_shutdown_signal() -> std::io::Result<()> {
     Ok(())
 }
 
-// in main, after wiring the stages into a JoinSet:
 let shutdown = CancellationToken::new();
-// ... sources receive shutdown.child_token() ...
+let mut tasks = spawn_pipeline(&config, shutdown.child_token());
 
 tokio::select! {
     result = wait_for_shutdown_signal() => {
@@ -200,8 +199,6 @@ tokio::select! {
         info!("shutdown signal received; draining");
         shutdown.cancel();
     }
-    // A stage that ends on its own (an error, a panic, a finite source) ends the run.
-    // `supervise` is the JoinSet loop from section 4; `join_next` is cancel-safe.
     outcome = supervise(&mut tasks, &shutdown) => return outcome,
 }
 
@@ -212,6 +209,7 @@ if drained.is_err() {
 }
 ```
 
+- `supervise` is the `JoinSet` loop from section 4, and `join_next` is cancel-safe. A stage that ends on its own (an error, a panic, a finite source) ends the run.
 - Keep the drain timeout below the platform's grace period, with margin for the final checkpoint write.
 - A second signal during drain means the operator wants out now: exit immediately.
 - `CancellationToken` and `TaskTracker` live in `tokio-util` (check its features in `Cargo.toml`). `child_token()` lets a stage be cancelled alone without cancelling its parent.
@@ -256,7 +254,6 @@ pub async fn run_batcher<K: Sink>(
                     deadline = None;
                 }
             }
-            // The expression is evaluated even when the arm is disabled, so it must not unwrap.
             () = sleep_until(deadline.unwrap_or_else(Instant::now)), if deadline.is_some() => {
                 flush(&mut sink, &mut batch).await?;
                 deadline = None;
@@ -272,12 +269,12 @@ pub async fn run_batcher<K: Sink>(
 
 async fn flush<K: Sink>(sink: &mut K, batch: &mut Vec<Row>) -> Result<(), SinkError> {
     sink.write(batch).await?;
-    batch.clear(); // only after success, so a failed write keeps the rows for a retry
+    batch.clear();
     Ok(())
 }
 ```
 
-What it shows: a bounded input is the backpressure; `recv()` returning `None` is the shutdown signal, so the stage drains everything before it exits; both `select!` arms are cancel-safe; the flush runs in an arm body, which is never cancelled; the buffer is allocated once and reused; the deadline starts with the batch, not with a free-running timer.
+What it shows: a bounded input is the backpressure; `recv()` returning `None` is the shutdown signal, so the stage drains everything before it exits; both `select!` arms are cancel-safe; the flush runs in an arm body, which is never cancelled; the `select!` deadline expression is evaluated even when its arm is disabled, so it falls back to `Instant::now` instead of unwrapping; `batch.clear()` runs only after the write succeeds, so a failed write keeps the rows for a retry; the buffer is allocated once and reused; the deadline starts with the batch, not with a free-running timer.
 
 ## 13. Async traits and `Send`
 
