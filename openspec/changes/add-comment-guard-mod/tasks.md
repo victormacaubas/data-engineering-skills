@@ -62,7 +62,24 @@ Before each edit, show the user the current sentence and the new sentence, and w
 ## 9. Integration checks
 
 - [x] 9.1 Run `claude plugin validate mods/comment-guard`, `claude plugin test mods/comment-guard`, and `tsc -p mods/comment-guard`. Verify that all three pass.
-- [ ] 9.2 In a live session with the mod installed: type a prompt without the word "comment" and make the agent add `# explain` to a `.py` file (denied); type "add comments to that function" and repeat (allowed); dispatch a subagent in the same prompt that adds a comment (allowed); after that subagent returns (a task notification), make the main session add a comment (still allowed); type "Remove the comments from that file" and make the agent add one (denied); type a new prompt and repeat (denied); add `///` in `fission-core` (allowed) and in `fission-engine` (denied). Record the results in the change. (unverified until the user runs it: the test harness cannot set a prompt origin)
+- [x] 9.2 In a live session with the mod installed: type a prompt without the word "comment" and make the agent add `# explain` to a `.py` file (denied); type "add comments to that function" and repeat (allowed); dispatch a subagent in the same prompt that adds a comment (allowed); after that subagent returns (a task notification), make the main session add a comment (still allowed); type "Remove the comments from that file" and make the agent add one (denied); type a new prompt and repeat (denied); add `///` in `fission-core` (allowed) and in `fission-engine` (denied). Record the results in the change. (unverified until the user runs it: the test harness cannot set a prompt origin)
+
+  Results, 2026-12-11, mode `enforce`, scratch file `/tmp/cg-live/sample.py`:
+
+  | Step | Result |
+  |---|---|
+  | Prompt without the word, add `# explain` | denied |
+  | "Add comments to load_batch ...", main session edit | allowed |
+  | Subagent in the same prompt adds `# from sub` | allowed |
+  | Main session edit on the subagent hand-back turn | allowed |
+  | Main session edit on the task-notification turn | allowed |
+  | "Remove the comments from that file", removal | allowed |
+  | Same prompt, add `# again` | denied |
+  | New prompt, add `# once more` | denied |
+  | `///` above `SourceError::is_transient` in `fission-core` | allowed, then reverted |
+  | `///` above `channel` in `fission-engine`, below an existing `///` line | denied |
+
+  Finding: the first runs used `/tmp/comment-guard-live/sample.py`. The keyword rule matched "comment" inside that path in the prompt and permitted comments, so each edit was allowed. The prompt that started the session also matched, through the path `add-comment-guard-mod`.
 - [x] 9.3 Run `openspec validate add-comment-guard-mod --strict`, `uv run scripts/validate_repo.py`, and the project `verify` skill. Verify that all pass.
 
 ## Workflow follow-up
@@ -71,3 +88,4 @@ Before each edit, show the user the current sentence and the new sentence, and w
 - Update `.claude/Agent engineering guardrails.md` section 2 to point to the mod and its decisions.
 - Before archive, scan `design.md` for decisions that bind future changes (D5, the marker) and propose them as ADRs if `docs/adr/` exists.
 - Archive the change after review.
+- Decide how to fix the keyword false positive that 9.2 found: `asksForComments` matches "comment" inside a path or a hyphenated name in the prompt. A possible fix is to skip a match that touches `/`, `-`, or `.`, with `intent.test.ts` rows for the two prompts from 9.2. This changes the keyword rule in the spec and design D6.
