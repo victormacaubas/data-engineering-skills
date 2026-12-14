@@ -254,7 +254,17 @@ State which you picked and why. "Nothing can check this mechanically, so it's a 
 
 ## Step 5: Write the report
 
-Write markdown to `./.structure-review/<YYYY-MM-DD>-<change-name>/<slug>.md`, relative to the working directory. Use the `Write` tool directly; it creates both levels of parent directory. If all writes are denied, put the report in your reply rather than lose it.
+Write markdown to `./.structure-review/<YYYY-MM-DD>-<change-name>/<slug>.md`, relative to the working directory.
+
+First, prepare the folder. From the project root, run:
+
+```bash
+bash <skill-dir>/scripts/init-output-dir.sh
+```
+
+`<skill-dir>` is the directory of this `SKILL.md`. The script creates `.structure-review/` with a `.gitignore` that contains `*`. Reports then stay out of `git status`, out of a worker's diff, and out of commits, and the repo's own `.gitignore` stays unchanged. The script never changes a `.gitignore` that exists, so run it on every review. If the harness denies the script, use the `Write` tool to write `.structure-review/.gitignore` with the content `*` (only when it does not exist), and continue. A denied script does not mean that you cannot write.
+
+Then write the report with the `Write` tool. It creates both levels of parent directory. If all writes are denied, put the report in your reply rather than lose it.
 
 **`<change-name>` names the change**: the OpenSpec change name, the branch, or the touched package. **`<slug>` names this pass within that change**, because a change may receive more than one review in a day: `review` for the first pass, `re-review` when verifying a fix list, and a descriptive name when a change is reviewed in parts (`new`, `dedup`, `iter2`). A change reviewed three times on one day therefore has three files in one directory:
 
@@ -273,7 +283,7 @@ Then reply with the verdict, the first three fix-list items in one line each, an
 ```markdown
 # Review: <change>
 
-<date> · <sha, dirty flag if applicable> · base `<branch>@<sha>` · **<approve | approve_with_comments | request_changes>**: <one sentence naming the fix-list items that decide it, by number>
+<date> · <sha, dirty flag if applicable> · base `<branch>@<sha>` · reviewer `<model id>` · **<approve | approve_with_comments | request_changes>**: <one sentence naming the fix-list items that decide it, by number>
 
 **Stale:** started at `<sha>`, tree at `<sha>` when written (commit moved | working tree changed). This report may not describe the current tree. <Only when stale; omit otherwise.>
 
@@ -337,6 +347,8 @@ review. Not pursued. Omit when there's none.>
 
 <What you skipped, and why.>
 ```
+
+**Reviewer** on the header line is the model that did the review: the model id from your system prompt or environment, for example `claude-opus-5-5` or `gemini-4-neon`. Write it exactly as you find it. When you cannot find a model id, write `unknown`. Do not guess, because a reader uses this field to compare reviews from different models, and a wrong id is worse than `unknown`.
 
 Both finding forms share one numbered sequence — a blocks-reading finding is `### 9`, not a separate section with its own numbering. Don't invent a heading between them; the tier label on each title already says which form it is.
 
@@ -411,7 +423,7 @@ Record the starting state and check it before writing, as in a first review. A r
 
 ## Guardrails
 
-- **Read-only on source.** Write only the report. If someone asks you to fix a finding, treat that as a separate action with a separate decision.
+- **Read-only on source.** Write only the report and, when it is missing, `.structure-review/.gitignore`. If someone asks you to fix a finding, treat that as a separate action with a separate decision.
 - **Run what settles a question.** The project's quality gate (`pytest`, `ruff`, `mypy`, `lint-imports`), a grep, a scratch script in a temp dir — all fair, and running the gate lets the report say green or red instead of "not run". Don't boot the application, and never mutate the tree.
 - **No invented numbers, and no almost-right facts.** Run the command and quote its output. Apply this beyond counts to every state you assert: that the tree is clean, that a symbol has no other callers, or that a file is untested. Each is one command away, and a claim that is nearly true reads exactly like one that is exactly true. One figure the reader disproves undermines every other figure in the report.
 - **Check for permission before flagging.** A declaration that blesses the thing you're about to raise makes it a decision, not a defect, when the declaration exists at the base. A declaration that the change added or edited to bless itself goes under *Rule changes*. It is not permission.
