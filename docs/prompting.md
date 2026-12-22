@@ -4,7 +4,7 @@ How to write the instructions in a `SKILL.md` or an agent definition so the mode
 
 **Model-specific guidance is not copied here.** Models change faster than this file would. Before writing or revising a skill or agent, read the current guide for the exact model that runs it — `AGENT.md` → *Model-specific prompting* says how. Where that guide and this file disagree, the model guide wins.
 
-Sources: Anthropic's [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices), and the per-model guides for Claude Opus 5.5 and Sonnet 5.5 as of 2026-09-29.
+Sources: Anthropic's [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices), and the per-model guides for Claude Opus 5.6 and Sonnet 5.6 as of 2026-12-22.
 
 ## General principles
 
