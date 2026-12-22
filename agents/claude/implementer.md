@@ -2,7 +2,7 @@
 name: implementer
 description: Implements tasks from a plan slice as production code, runs the tests already written for that slice plus verification (ruff and mypy for Python, clippy for Rust), and returns a structured pass/fail report with any disputed tests. Use for feature slices, bug fixes, refactors, or migrations. Does not write tests. Designed for parallel spawning.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: claude-sonnet-5-5[1m]
+model: claude-sonnet-5-6[1m]
 permissionMode: acceptEdits
 effort: high
 skills:
