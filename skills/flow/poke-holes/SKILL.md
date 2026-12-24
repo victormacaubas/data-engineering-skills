@@ -31,10 +31,10 @@ If tasks are ticked or the code already matches the plan, say so at the top. The
 Contradictions seldom sit inside one file. They sit between the document and the sources it must agree with. Read the whole artifact set first, then read these, limited to what the document names plus one hop:
 
 1. **Project rules:** `AGENTS.md` or `CLAUDE.md`, `openspec/config.yaml` (its context and per-artifact rules), rule registries such as `docs/rules.yaml`, and any glossary.
-2. **The current spec:** for each delta spec, the main spec it modifies (`openspec/specs/<capability>/spec.md`). Read the full current requirement and its scenarios, not only the title.
+2. **The current spec and contracts:** for each delta spec, the main spec it modifies (`openspec/specs/<capability>/spec.md`) — read the full current requirement and its scenarios, not only the title. For a standalone design doc, also read the architecture docs (`docs/ARCHITECTURE.md`) and schemas or contracts (DDL, OpenAPI, protobufs, event schemas) it must agree with.
 3. **Decisions:** each ADR the document cites, amends, or depends on, at least its Decision and Consequences.
-4. **The ticket:** the issue the document links (`gh issue view <n>` when it is available). Compare its acceptance criteria with the document's scope.
-5. **The code the document makes claims about:** every function, type, file, line, test, and config value it names. Read the function, not only the grep hit. Go one hop out when a claim depends on a caller or a callee.
+4. **The ticket:** the issue the document links (GitHub via `gh issue view <n>`, Jira via `acli`, or another tracker when available). Compare its acceptance criteria with the document's scope.
+5. **The code and dependencies the document makes claims about:** every function, type, file, line, test, and config value it names. Read the function, not only the grep hit, and go one hop out when a claim depends on a caller or a callee. When the design relies on a third-party library, database, or service guarantee, check the lockfile, installed source, or official docs rather than memory.
 6. **The follow-up:** work the document defers or hands off. When the document's decision constrains code that the follow-up will change, read that code.
 7. **Earlier reviews:** reports that already looked at this area, such as `.structure-review/`, `.code-audit/`, review files at the repository root, and the review sections of archived changes. Grep them for the modules, functions, and work items the document names. A note like "flag this for M2-05" or "revisit when X lands" is often the exact gap the document must close. Treat each one as a lead: check it against the current code, cite the report when it holds, and drop it when the code has moved on. When the project rules tell agents not to read a folder, such as an archive of old changes, skip it.
 
@@ -119,20 +119,22 @@ For each risk the document pushes to later work: is it recorded where that work 
 
 ### 12. Over-specification
 
-Finds what the document holds and does not need. Each extra scenario, test, or decision costs each later change, because that change must keep it true.
+Finds what the document holds and does not need. Each extra scenario, test, abstraction, or decision costs each later change, because that change must keep it true.
 
 - A scenario that states a branch inside a function, not a behavior that a caller, an operator, or another component can observe.
 - Two scenarios with the same observable result. They are one scenario with two cases in its WHEN line.
 - Separate tests for the scenarios of one requirement that share setup and assertions. They are one table test.
 - A decision at the wrong level: an ADR, or an ADR amendment, for a decision that only one component uses.
 - More scenarios than the project's limit, with no reason in the proposal.
+- A speculative abstraction or extension point — a trait, plugin registry, or config knob — built for a single consumer with no second one in scope.
+- Premature scaling machinery (sharding, distributed caches, async queues) with no stated throughput, latency, or volume requirement that demands it.
 
 Rate these P3 or Minor. If the document breaks a written project rule, cite the rule.
 
 ## Step 4: Prove and prune
 
 - **Model what you can.** When a finding rests on logic that the document states precisely, such as a predicate, an ordering rule, or an index or watermark calculation, write a small throwaway model in a temp directory and run your traces through it. The model confirms a false pass, and it also kills a finding you misread. The report says that you modeled the design, not the product code.
-- **Run the cheap structural checks:** `openspec validate --strict`, and a check that each linked path exists. Do not build the product or run its test suite. The document is under review, not the code.
+- **Run the cheap structural checks:** for an OpenSpec change, `openspec validate <name> --strict` when the CLI exists; for any document, check that each linked path exists. Do not build the product or run its test suite. The document is under review, not the code.
 - **Re-read before you assert.** For each contradiction, open both passages again. Drop the finding when the document already handles it somewhere you had not read.
 - **Trace what breaks if it ships as written.** Follow each surviving hole to its effect on the running system — lost data, a duplicate, a silent skip, a stuck run, a wrong number — against the ADRs and invariants that state the system's guarantees. That consequence sets the severity in Step 5; a discrepancy with no consequence is P3 or Minor.
 - **Drop speculative P1s and preference findings.** Every P1 or P2 needs a concrete trigger and mechanism that can actually happen under the system's operating model, not an unanchored "what if the network partitions" or "what if volume grows 1000x" with no link to the requirements, code, or real workload. Do not file "use pattern B instead of A" when A satisfies every requirement, invariant, and constraint; challenge an approach only when you can show a failure mode, a violated constraint, or a concrete existing mechanism that removes real complexity.
@@ -152,7 +154,7 @@ Use this structure:
 
 <Evidence: what the document says, linked to the exact place; what the source it must agree with says; the trace or quote that shows the gap.> <Consequence: what goes wrong when it is implemented as written.>
 
-**Fix:** <Which artifact and section change, the new rule in substance, and the positive and negative test cases the plan must add.>
+**Fix:** <Which artifact and section change, the new rule in substance, and any positive and negative test cases or acceptance checks to add or remove, when applicable.>
 
 ## F2 [P2] — ...
 
@@ -192,7 +194,7 @@ The levels:
 
 - Link to the exact place with repository-relative links: a heading anchor for a document (`design.md#d2-drain-coverage`, the heading lowercased with spaces as hyphens and punctuation dropped), a line range for code (`src/source.rs#L124-L147`).
 - Lead each finding with its claim. Put evidence before judgment. One trace beats a paragraph.
-- Make each Fix specific enough that someone else can apply it without asking: the artifact, the section, the rule, the tests.
+- Make each Fix specific enough that someone else can apply it without asking: the artifact, the section, the rule, and the tests or acceptance checks when applicable.
 - A fix adds the least text that closes the hole. Prefer a new case in an existing scenario or test to a new scenario. When the project has a scenario limit, give the count after the fixes.
 - Number findings F1 to Fn across all severities so the user can approve by ID.
 - Do not restate the document, summarize each artifact, or list lenses that found nothing.
@@ -234,10 +236,10 @@ The levels:
 Start only after the user names the fixes: `all`, a list of IDs, or a severity such as "the P1s".
 
 1. Edit only the Step 1 artifacts, and only for the approved IDs. A fix that needs a change elsewhere (code, an ADR, a main spec) goes into the artifact as planned work, such as a task or a decision. Say so in the edit report.
-2. When a fix holds a choice that the review left open, such as two acceptable designs, ask that one question before you edit.
+2. Before editing, check for unresolved choices or approval conflicts: if an approved fix leaves a design choice open, depends on a finding the user rejected, or touches the same rule inconsistently with another approved fix, flag the conflict and ask before you edit.
 3. Write in the project's artifact style: its writing standard (for example ASD-STE100 when the config asks for it), its scenario naming rule, and its delta format. Match the text around the edit.
 4. Follow the ripple. A design rule change reaches the delta requirement and its scenarios, the test mapping, the tasks that name those tests, and the proposal summary. Search the artifact set for each name you changed.
-5. Run `openspec validate <name> --strict` again. Re-read each edited section once against its finding.
+5. For an OpenSpec change, run `openspec validate <name> --strict` again when the CLI exists. Re-read each edited section once against its finding.
 6. Report each edited file in one line per finding ID. When the project has a scenario limit, give the scenario count after the edits. Name each approved fix you could not apply, and why. Do not tick tasks, implement, archive, or commit.
 
 When the user rejects a fix, leave that text as it is. When the user asks to save the review, write it as shown, to the path they name or else to `<name>-review.md` at the repository root, and change nothing else.
