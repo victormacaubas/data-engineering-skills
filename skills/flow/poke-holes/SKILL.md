@@ -65,11 +65,7 @@ For each requirement that the document enforces with a check, test, predicate, v
 
 Ordering and coverage rules pay most here. "Each X must come after every Y at or before its position" has two directions: each X against the Ys before it, and each Y against the Xs before it. Plans often check one direction and state the other.
 
-### 4. What breaks if it ships as written
-
-Follow each hole to its effect on the running system: lost data, a duplicate, a silent skip, a stuck run, a wrong number. Use the ADRs and invariants that state the system's guarantees. The consequence sets the severity. A discrepancy with no consequence is P3 or minor.
-
-### 5. Do the artifacts agree?
+### 4. Do the artifacts agree?
 
 Compare the proposal, design, specs, and tasks with each other and with the Step 2 sources:
 
@@ -79,15 +75,15 @@ Compare the proposal, design, specs, and tasks with each other and with the Step
 - A promise in an existing main spec that the change alters with no delta for it.
 - An ADR that the change amends only partly: one step updated, its Context or Consequences still stating the old rule.
 
-### 6. Edge inputs
+### 5. Edge inputs
 
 Empty input, one item, only the new kind of item, two partitions or scopes, equal boundary values, the first run, a repeat. For each check, ask whether a valid edge input fails it or an invalid one passes it. Keep a pure predicate, which should accept every valid input including an empty one, apart from an entry point that needs a minimum input to mean anything.
 
-### 7. Behavior nobody specified
+### 6. Behavior nobody specified
 
 A change can make a behavior observable that no requirement states and no test checks: a replay boundary, an ordering, an error path, a default. Look for it in the design's mechanics, such as a new field, a changed comparison, or a new branch. Then check that the existing checkers can observe it at all. A checker that filters out the new kind of item cannot verify a promise about it. Propose a new scenario only when the behavior is observable. Otherwise, the fix is a case in an existing scenario, or no change.
 
-### 8. Does each test prove its scenario?
+### 7. Does each test prove its scenario?
 
 For each mapping from scenario to test:
 
@@ -97,17 +93,17 @@ For each mapping from scenario to test:
 - Does the test assert the observed output, or only that a helper returned success?
 - Does every scenario map to a test, and every planned test to a scenario? Do the tasks name the same tests as the design?
 
-### 9. The literal reading
+### 8. The literal reading
 
 Read each instruction as a careful implementer who does exactly what it says and nothing more. Where the text gives a rule for one case and stays silent on a sibling case ("keep the greater position" for events, nothing for dead letters), show the trace that the literal implementation gets wrong.
 
-### 10. Format and project rules
+### 9. Format and project rules
 
 - **OpenSpec deltas:** [references/openspec-deltas.md](references/openspec-deltas.md) lists the delta mistakes that pass validation but break the archive. Run `openspec validate <name> --strict` when the CLI exists.
 - **Project rules for artifacts:** the rules in `openspec/config.yaml` and `AGENTS.md`, such as task order, scenario naming, or a required writing standard. Cite the rule the artifact breaks.
 - **Plans without OpenSpec:** each step needs an acceptance signal, order must be forced where it matters, and a change that is hard to reverse needs rollback or migration.
 
-### 11. Limits and settings that must agree
+### 10. Limits and settings that must agree
 
 Find each limit the document's mechanics touch: size caps, timeouts, retry and backoff budgets, intervals, buffer and queue sizes, config keys with their allowed ranges. Then check each pair that interacts. Three shapes recur:
 
@@ -117,11 +113,11 @@ Find each limit the document's mechanics touch: size caps, timeouts, retry and b
 
 For each limit, trace what happens just below it, at it, and above it. Read the code where the limit is defined.
 
-### 12. Hand-offs
+### 11. Hand-offs
 
 For each risk the document pushes to later work: is it recorded where that work will find it, and is it specific enough to act on? When the decision constrains code that the follow-up will change, read that code and state the constraint exactly: what must hold, and the trace that breaks it.
 
-### 13. Over-specification
+### 12. Over-specification
 
 Finds what the document holds and does not need. Each extra scenario, test, or decision costs each later change, because that change must keep it true.
 
@@ -138,6 +134,8 @@ Rate these P3 or Minor. If the document breaks a written project rule, cite the 
 - **Model what you can.** When a finding rests on logic that the document states precisely, such as a predicate, an ordering rule, or an index or watermark calculation, write a small throwaway model in a temp directory and run your traces through it. The model confirms a false pass, and it also kills a finding you misread. The report says that you modeled the design, not the product code.
 - **Run the cheap structural checks:** `openspec validate --strict`, and a check that each linked path exists. Do not build the product or run its test suite. The document is under review, not the code.
 - **Re-read before you assert.** For each contradiction, open both passages again. Drop the finding when the document already handles it somewhere you had not read.
+- **Trace what breaks if it ships as written.** Follow each surviving hole to its effect on the running system — lost data, a duplicate, a silent skip, a stuck run, a wrong number — against the ADRs and invariants that state the system's guarantees. That consequence sets the severity in Step 5; a discrepancy with no consequence is P3 or Minor.
+- **Drop speculative P1s and preference findings.** Every P1 or P2 needs a concrete trigger and mechanism that can actually happen under the system's operating model, not an unanchored "what if the network partitions" or "what if volume grows 1000x" with no link to the requirements, code, or real workload. Do not file "use pattern B instead of A" when A satisfies every requirement, invariant, and constraint; challenge an approach only when you can show a failure mode, a violated constraint, or a concrete existing mechanism that removes real complexity.
 - **Merge** findings that share one root cause and one fix.
 - **Cut** wording polish that changes no implementation. Keep at most a short Minor list.
 
@@ -209,11 +207,25 @@ The levels:
 **Fix:** In D3, also check each tombstone against the rows already stored for its key. Add a negative scenario for the trace above and a positive one for `Tombstone(k, v5) → Row(k, v6)` to the delta, and map both to unit tests of the pure check in task 2.1.
 </example>
 <example>
+## F2 [P1] — Concurrent runs still create duplicate rows under Snowflake `MERGE`
+
+[Write path](docs/designs/order-sync.md#write-path) drops the job lock and relies on Snowflake `MERGE` preventing duplicates under concurrent writers. Snowflake `MERGE` snapshots the target before commit, so two overlapping statements that both miss key `k` insert twice: `Run A reads (no k) → Run B reads (no k) → Run A inserts k → Run B inserts k`. Backfills and the hourly sync already overlap on the same warehouse ([scheduler.py](src/sync/scheduler.py#L41-L58)), so every overlapping window writes duplicate orders into the fact table.
+
+**Fix:** In [Write path](docs/designs/order-sync.md#write-path), keep the per-table lease across the `MERGE` or stage writes into run-scoped partitions and swap serially. Remove the `MERGE` uniqueness claim from [Assumptions](docs/designs/order-sync.md#assumptions), and add an acceptance check that runs a backfill alongside an hourly sync and asserts zero duplicate `order_id`s.
+</example>
+<example>
 ## F4 [P2] — The retry test passes with the retry deleted
 
 [Task 3.2](tasks.md#3-retry-the-export) asserts only that the job ends `succeeded`. The fake API fails its first call only when `fail_first=True`, and the task never sets it, so the first call succeeds.
 
 **Fix:** Set `fail_first=True`, assert that the fake saw exactly two calls, then assert the status. Name the test after the scenario "Export retries a transient failure once".
+</example>
+<example>
+## F5 [P3] — The plugin interface abstracts a single caller-supplied client
+
+[Storage abstraction](docs/rfcs/014-export-cache.md#storage-abstraction) introduces a `CacheBackend` trait, a registry, and a `cache_backend` config key, while [Scope](docs/rfcs/014-export-cache.md#scope) states S3 is the only target and no second backend is planned. Every caller in the change must thread the registry through three layers just to construct the S3 client, adding maintenance cost for later edits with no current consumer.
+
+**Fix:** In [Storage abstraction](docs/rfcs/014-export-cache.md#storage-abstraction), replace the trait, registry, and config key with the concrete `S3Cache` struct, keeping its method signatures narrow so a trait can be extracted if a second backend arrives.
 </example>
 </examples>
 
