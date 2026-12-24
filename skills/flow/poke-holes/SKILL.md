@@ -1,6 +1,6 @@
 ---
 name: poke-holes
-description: Adversarial review of a planning document before anyone builds from it - an OpenSpec change (proposal, design, delta specs, tasks), a design doc, an implementation plan, an ADR draft, or an RFC. Finds holes, contradictions between artifacts, wrong claims about the current code, checks and tests that do not prove their requirement, ambiguity a literal implementer would get wrong, risks handed to follow-up work, and over-specification. Recommends a concrete fix for each finding in the reply, then applies the fixes the user approves to the reviewed documents only. Reads code, never edits it. Use whenever the user wants a change, spec, design, or plan reviewed, sanity-checked, red-teamed, or checked for inconsistencies before implementation - "review this openspec change", "poke holes in this design", "is this plan ready to build", "what did we miss here" - even when they do not say "review". Not for reviewing code that is already written, and not for a one-question-at-a-time grilling session.
+description: Adversarial review of a planning document before anyone builds from it - an OpenSpec change (proposal, design, delta specs, tasks), a design doc, an implementation plan, an ADR draft, or an RFC. Finds flawed premises and unverified assumptions, holes, contradictions between artifacts, wrong claims about the current code, checks and tests that do not prove their requirement, ambiguity a literal implementer would get wrong, risks handed to follow-up work, and over-specification. Recommends a concrete fix for each finding in the reply, then applies the fixes the user approves to the reviewed documents only. Reads code, never edits it. Use whenever the user wants a change, spec, design, or plan reviewed, sanity-checked, red-teamed, or checked for inconsistencies before implementation - "review this openspec change", "poke holes in this design", "is this plan ready to build", "what did we miss here" - even when they do not say "review". Not for reviewing code that is already written, and not for a one-question-at-a-time grilling session.
 ---
 
 # Poke Holes
@@ -48,17 +48,28 @@ Go through each lens. Each one says what to look for and how it usually hides. N
 
 Check each "today X does Y" statement against the code, especially in a design's Context section. The whole design builds on these claims, so a wrong one is worth a finding. Cite the file and line.
 
-### 2. Does the check enforce the requirement?
+### 2. Premise, approach, and load-bearing assumptions
+
+Step back from the details and attack the foundation the design sits on. A plan can be internally consistent and still fail because its starting choice or an unstated guarantee is wrong. Four shapes recur:
+
+- **An unverified external or platform guarantee.** The design relies on a library, database, warehouse, queue, or API behaving a certain way ("`MERGE` prevents duplicates under concurrent writes", "the migration takes no lock", "delivery is ordered across partitions"). Verify it against the lockfile, installed source, or official documentation rather than taking the document or memory at face value.
+- **An unbounded forward assumption.** The design works only while volume, cardinality, payload size, latency, memory footprint, or an upstream SLA stays inside an unstated range. Test what happens if that number is off by an order of magnitude or the upstream breaks the assumption once: does the system reject or degrade cleanly, or silently corrupt state and fall over?
+- **A missed simpler mechanism.** The design introduces a new store, service, sync path, or abstraction when an existing capability in the codebase or stack already solves the problem, or it treats a symptom while leaving the root cause intact. Point to the concrete existing mechanism or the failure mode the extra moving part adds.
+- **A requirement the approach cannot satisfy.** A stated invariant, SLA, or non-goal conflicts with the core architecture itself, so local patches cannot close it.
+
+When a finding here invalidates the core choice, rate it P1 and use the *Rework the approach* verdict instead of recommending patches on top of a broken premise.
+
+### 3. Does the check enforce the requirement?
 
 For each requirement that the document enforces with a check, test, predicate, validation, or algorithm, build the smallest input that the proposed check accepts but the requirement forbids. Then build the reverse: an input the requirement allows but the check rejects. Write each input as a concrete trace, such as `Marker(2) → Item(2) → Marker(3)`, not as prose.
 
 Ordering and coverage rules pay most here. "Each X must come after every Y at or before its position" has two directions: each X against the Ys before it, and each Y against the Xs before it. Plans often check one direction and state the other.
 
-### 3. What breaks if it ships as written
+### 4. What breaks if it ships as written
 
 Follow each hole to its effect on the running system: lost data, a duplicate, a silent skip, a stuck run, a wrong number. Use the ADRs and invariants that state the system's guarantees. The consequence sets the severity. A discrepancy with no consequence is P3 or minor.
 
-### 4. Do the artifacts agree?
+### 5. Do the artifacts agree?
 
 Compare the proposal, design, specs, and tasks with each other and with the Step 2 sources:
 
@@ -68,15 +79,15 @@ Compare the proposal, design, specs, and tasks with each other and with the Step
 - A promise in an existing main spec that the change alters with no delta for it.
 - An ADR that the change amends only partly: one step updated, its Context or Consequences still stating the old rule.
 
-### 5. Edge inputs
+### 6. Edge inputs
 
 Empty input, one item, only the new kind of item, two partitions or scopes, equal boundary values, the first run, a repeat. For each check, ask whether a valid edge input fails it or an invalid one passes it. Keep a pure predicate, which should accept every valid input including an empty one, apart from an entry point that needs a minimum input to mean anything.
 
-### 6. Behavior nobody specified
+### 7. Behavior nobody specified
 
 A change can make a behavior observable that no requirement states and no test checks: a replay boundary, an ordering, an error path, a default. Look for it in the design's mechanics, such as a new field, a changed comparison, or a new branch. Then check that the existing checkers can observe it at all. A checker that filters out the new kind of item cannot verify a promise about it. Propose a new scenario only when the behavior is observable. Otherwise, the fix is a case in an existing scenario, or no change.
 
-### 7. Does each test prove its scenario?
+### 8. Does each test prove its scenario?
 
 For each mapping from scenario to test:
 
@@ -86,17 +97,17 @@ For each mapping from scenario to test:
 - Does the test assert the observed output, or only that a helper returned success?
 - Does every scenario map to a test, and every planned test to a scenario? Do the tasks name the same tests as the design?
 
-### 8. The literal reading
+### 9. The literal reading
 
 Read each instruction as a careful implementer who does exactly what it says and nothing more. Where the text gives a rule for one case and stays silent on a sibling case ("keep the greater position" for events, nothing for dead letters), show the trace that the literal implementation gets wrong.
 
-### 9. Format and project rules
+### 10. Format and project rules
 
 - **OpenSpec deltas:** [references/openspec-deltas.md](references/openspec-deltas.md) lists the delta mistakes that pass validation but break the archive. Run `openspec validate <name> --strict` when the CLI exists.
 - **Project rules for artifacts:** the rules in `openspec/config.yaml` and `AGENTS.md`, such as task order, scenario naming, or a required writing standard. Cite the rule the artifact breaks.
 - **Plans without OpenSpec:** each step needs an acceptance signal, order must be forced where it matters, and a change that is hard to reverse needs rollback or migration.
 
-### 10. Limits and settings that must agree
+### 11. Limits and settings that must agree
 
 Find each limit the document's mechanics touch: size caps, timeouts, retry and backoff budgets, intervals, buffer and queue sizes, config keys with their allowed ranges. Then check each pair that interacts. Three shapes recur:
 
@@ -106,11 +117,11 @@ Find each limit the document's mechanics touch: size caps, timeouts, retry and b
 
 For each limit, trace what happens just below it, at it, and above it. Read the code where the limit is defined.
 
-### 11. Hand-offs
+### 12. Hand-offs
 
 For each risk the document pushes to later work: is it recorded where that work will find it, and is it specific enough to act on? When the decision constrains code that the follow-up will change, read that code and state the constraint exactly: what must hold, and the trace that breaks it.
 
-### 12. Over-specification
+### 13. Over-specification
 
 Finds what the document holds and does not need. Each extra scenario, test, or decision costs each later change, because that change must keep it true.
 
