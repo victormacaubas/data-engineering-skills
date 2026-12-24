@@ -1,6 +1,6 @@
 ---
 name: poke-holes
-description: Adversarial review of a planning document before anyone builds from it - an OpenSpec change (proposal, design, delta specs, tasks), a design doc, an implementation plan, an ADR draft, or an RFC. Finds holes, contradictions between artifacts, wrong claims about the current code, checks and tests that do not prove their requirement, ambiguity a literal implementer would get wrong, and risks handed to follow-up work. Recommends a concrete fix for each finding in the reply, then applies the fixes the user approves to the reviewed documents only. Reads code, never edits it. Use whenever the user wants a change, spec, design, or plan reviewed, sanity-checked, red-teamed, or checked for inconsistencies before implementation - "review this openspec change", "poke holes in this design", "is this plan ready to build", "what did we miss here" - even when they do not say "review". Not for reviewing code that is already written, and not for a one-question-at-a-time grilling session.
+description: Adversarial review of a planning document before anyone builds from it - an OpenSpec change (proposal, design, delta specs, tasks), a design doc, an implementation plan, an ADR draft, or an RFC. Finds holes, contradictions between artifacts, wrong claims about the current code, checks and tests that do not prove their requirement, ambiguity a literal implementer would get wrong, risks handed to follow-up work, and over-specification. Recommends a concrete fix for each finding in the reply, then applies the fixes the user approves to the reviewed documents only. Reads code, never edits it. Use whenever the user wants a change, spec, design, or plan reviewed, sanity-checked, red-teamed, or checked for inconsistencies before implementation - "review this openspec change", "poke holes in this design", "is this plan ready to build", "what did we miss here" - even when they do not say "review". Not for reviewing code that is already written, and not for a one-question-at-a-time grilling session.
 ---
 
 # Poke Holes
@@ -36,7 +36,7 @@ Contradictions seldom sit inside one file. They sit between the document and the
 4. **The ticket:** the issue the document links (`gh issue view <n>` when it is available). Compare its acceptance criteria with the document's scope.
 5. **The code the document makes claims about:** every function, type, file, line, test, and config value it names. Read the function, not only the grep hit. Go one hop out when a claim depends on a caller or a callee.
 6. **The follow-up:** work the document defers or hands off. When the document's decision constrains code that the follow-up will change, read that code.
-7. **Earlier reviews:** reports that already looked at this area, such as `.structure-review/`, `.code-audit/`, review files at the repository root, and the review sections of archived changes. Grep them for the modules, functions, and work items the document names. A note like "flag this for M2-05" or "revisit when X lands" is often the exact gap the document must close. Treat each one as a lead: check it against the current code, cite the report when it holds, and drop it when the code has moved on.
+7. **Earlier reviews:** reports that already looked at this area, such as `.structure-review/`, `.code-audit/`, review files at the repository root, and the review sections of archived changes. Grep them for the modules, functions, and work items the document names. A note like "flag this for M2-05" or "revisit when X lands" is often the exact gap the document must close. Treat each one as a lead: check it against the current code, cite the report when it holds, and drop it when the code has moved on. When the project rules tell agents not to read a folder, such as an archive of old changes, skip it.
 
 Past these sources, follow a thread only when a finding needs it: a config value, a limit, or a caller that the document's mechanics depend on. Do not sweep the repository.
 
@@ -74,7 +74,7 @@ Empty input, one item, only the new kind of item, two partitions or scopes, equa
 
 ### 6. Behavior nobody specified
 
-A change can make a behavior observable that no requirement states and no test checks: a replay boundary, an ordering, an error path, a default. Look for it in the design's mechanics, such as a new field, a changed comparison, or a new branch. Then check that the existing checkers can observe it at all. A checker that filters out the new kind of item cannot verify a promise about it.
+A change can make a behavior observable that no requirement states and no test checks: a replay boundary, an ordering, an error path, a default. Look for it in the design's mechanics, such as a new field, a changed comparison, or a new branch. Then check that the existing checkers can observe it at all. A checker that filters out the new kind of item cannot verify a promise about it. Propose a new scenario only when the behavior is observable. Otherwise, the fix is a case in an existing scenario, or no change.
 
 ### 7. Does each test prove its scenario?
 
@@ -109,6 +109,18 @@ For each limit, trace what happens just below it, at it, and above it. Read the 
 ### 11. Hand-offs
 
 For each risk the document pushes to later work: is it recorded where that work will find it, and is it specific enough to act on? When the decision constrains code that the follow-up will change, read that code and state the constraint exactly: what must hold, and the trace that breaks it.
+
+### 12. Over-specification
+
+Finds what the document holds and does not need. Each extra scenario, test, or decision costs each later change, because that change must keep it true.
+
+- A scenario that states a branch inside a function, not a behavior that a caller, an operator, or another component can observe.
+- Two scenarios with the same observable result. They are one scenario with two cases in its WHEN line.
+- Separate tests for the scenarios of one requirement that share setup and assertions. They are one table test.
+- A decision at the wrong level: an ADR, or an ADR amendment, for a decision that only one component uses.
+- More scenarios than the project's limit, with no reason in the proposal.
+
+Rate these P3 or Minor. If the document breaks a written project rule, cite the rule.
 
 ## Step 4: Prove and prune
 
@@ -172,6 +184,7 @@ The levels:
 - Link to the exact place with repository-relative links: a heading anchor for a document (`design.md#d2-drain-coverage`, the heading lowercased with spaces as hyphens and punctuation dropped), a line range for code (`src/source.rs#L124-L147`).
 - Lead each finding with its claim. Put evidence before judgment. One trace beats a paragraph.
 - Make each Fix specific enough that someone else can apply it without asking: the artifact, the section, the rule, the tests.
+- A fix adds the least text that closes the hole. Prefer a new case in an existing scenario or test to a new scenario. When the project has a scenario limit, give the count after the fixes.
 - Number findings F1 to Fn across all severities so the user can approve by ID.
 - Do not restate the document, summarize each artifact, or list lenses that found nothing.
 - When nothing reaches P3, say so plainly. Do not manufacture findings.
@@ -202,6 +215,6 @@ Start only after the user names the fixes: `all`, a list of IDs, or a severity s
 3. Write in the project's artifact style: its writing standard (for example ASD-STE100 when the config asks for it), its scenario naming rule, and its delta format. Match the text around the edit.
 4. Follow the ripple. A design rule change reaches the delta requirement and its scenarios, the test mapping, the tasks that name those tests, and the proposal summary. Search the artifact set for each name you changed.
 5. Run `openspec validate <name> --strict` again. Re-read each edited section once against its finding.
-6. Report each edited file in one line per finding ID. Name each approved fix you could not apply, and why. Do not tick tasks, implement, archive, or commit.
+6. Report each edited file in one line per finding ID. When the project has a scenario limit, give the scenario count after the edits. Name each approved fix you could not apply, and why. Do not tick tasks, implement, archive, or commit.
 
 When the user rejects a fix, leave that text as it is. When the user asks to save the review, write it as shown, to the path they name or else to `<name>-review.md` at the repository root, and change nothing else.
