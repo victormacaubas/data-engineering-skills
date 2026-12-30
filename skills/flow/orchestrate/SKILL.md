@@ -230,7 +230,7 @@ Write `.orchestrate/<slug>/report.json` from what you already hold: the plan, th
 uv run --no-project "${CLAUDE_SKILL_DIR}/scripts/build_report.py" <slug>
 ```
 
-The script adds the worker, tool-call, and token counts, fills the page, and opens it in the browser. Do not read or edit the template or the HTML.
+The script adds the worker, tool-call, and token counts, fills the page, and opens it in the browser. Do not read or edit the script, the template, or the HTML: everything you need is here, and each one costs context.
 
 ```json
 {
@@ -250,7 +250,7 @@ The script adds the worker, tool-call, and token counts, fills the page, and ope
 - **`result`** is `pass`, `fail`, or `not run` for a check, and the verdict for a review.
 - Omit a key that has no content.
 
-When the script fails, give its error in one line and continue. The report is a convenience; it does not hold the build open.
+When the script fails, correct `report.json` if the error names it and run the script one more time. For any other error, or a second failure, give the error in one line and continue; do not open the script to debug it. The report is a convenience; it does not hold the build open.
 
 ### Clean up the run folder
 
