@@ -11,7 +11,7 @@ asks, it no longer applies.
 
 ## Inputs to supply
 
-The reviewer can read the tree and declarations, but not this session. You alone hold five things:
+The reviewer can read the tree and declarations, but not this session. You alone hold these things:
 
 - **The written statement of intent.** For an OpenSpec change, the artifact paths you already
   resolved through the CLI. For a plan file, its path. For a session-only plan,
@@ -31,6 +31,8 @@ The reviewer can read the tree and declarations, but not this session. You alone
   `implementer` made live in each slice report's `Decisions made`; hand over the report paths in
   `.orchestrate/<slug>/` rather than restating them.
 - **Tasks descoped or deferred**, so a deliberate gap isn't reported as an omission.
+- **The run folder**, `.orchestrate/<slug>/`, in each brief of the loop. The build report counts the
+  workers whose brief names it.
 - **A slug for the report filename**, naming this pass. `review` for a first pass; on a later pass
   see *Re-review* below.
 

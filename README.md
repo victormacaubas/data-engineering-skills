@@ -27,7 +27,7 @@ Skills ship in three plugins, one per domain. A skill is invoked as `/<group>:<s
 | `scout` | `/flow:scout` | Explore work whose shape is not settled and return a decision-ready briefing. Requires the separately installed `pathfinder` and `researcher` agents. |
 | `grill-me` | `/flow:grill-me` | Pressure-test ideas and change artifacts before implementation. |
 | `poke-holes` | `/flow:poke-holes` | Review a change, design doc, or plan before implementation, recommend fixes, and apply approved fixes to the docs only. |
-| `orchestrate` | `/flow:orchestrate` | Drive workers to implement a bounded plan. Requires the separately installed `implementer`, `pathfinder`, `researcher`, `structure-reviewer`, `test-author`, and `code-auditor` agents. |
+| `orchestrate` | `/flow:orchestrate` | Drive workers to implement a bounded plan. Requires the separately installed `implementer`, `pathfinder`, `researcher`, `structure-reviewer`, `test-author`, and `code-auditor` agents. Written for Claude Code: on Codex and Cursor, resuming a worker, the bundled script paths, and the worker counts in the build report do not work. The HTML build report needs `uv`. |
 | `write-ticket` | `/flow:write-ticket` | Write Jira tickets and comments in plain language through the Atlassian MCP. |
 | `stash` | `/flow:stash` | Park raw content in an Obsidian vault inbox for later processing. |
 
