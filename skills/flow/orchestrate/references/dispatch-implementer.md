@@ -17,7 +17,7 @@ Must not touch: <paths>                                parallel batches only
 Not in the plan: <decisions and resolved facts>        when any exist
 Verification bar: <exact command> must pass            when the tasks carry no checks of their own
 Run for verification: <selector commands for these tasks>   when test-author ran
-Earlier rounds: <earlier report paths>; last failing output: <command and output>   round 2 and later
+Earlier rounds: <earlier report paths>; last failing output: <command and output>   round 3, or round 2 with no resume
 Goal / Non-goals / Edge cases: <one line each>         when the plan doesn't state them
 Report as blocking: <ADR decisions the slice touches>  when any exist
 ```
@@ -33,7 +33,7 @@ Must not touch: mods/
 ```
 
 The selectors come from the `test-author` report's task-to-selector map. The implementer cannot
-create or edit tests (the optional `agent-write-guard` mod blocks it on Claude Code), so a slice whose checks need a test that
+create or edit tests (the optional `agent-write-guard` mod blocks it), so a slice whose checks need a test that
 doesn't exist yet is a pre-flight miss; send it through `test-author`, not into the brief.
 
 A plan in a plain `.md` file usually needs `Verification bar` and sometimes `Non-goals`. Supply only
@@ -51,7 +51,7 @@ standard that must apply to every slice belongs in the agent's `skills:` preload
   `instructions`), so it can't resolve them itself.
 - Plain plan: the file path.
 - Session-only plan: `.orchestrate/<slug>/plan.md`, written per `../SKILL.md` → *Externalize a
-  session-only plan*.
+  session-only plan before dispatch*.
 
 **Bound the slice.** Give explicit task ids ("tasks 3–7"), never "implement the plan." An unbounded
 slice makes the worker pick its own scope.
@@ -61,7 +61,8 @@ writes its full report there and returns a short receipt. Always send it: withou
 derives a path itself, and parallel slices need names you control. From round 2, add `-r2`, `-r3` to
 the name. A later round never overwrites an earlier report.
 
-**Earlier rounds.** From round 2, name each earlier report for the slice and paste the last failing
+**Earlier rounds.** Round 2 is normally a message to the same worker, not a brief (`rounds.md` →
+*Send each round*). In a brief for a new agent, name each earlier report for the slice and paste the last failing
 command with its output. The worker then starts from what failed and does not repeat a fix that an
 earlier round tried.
 
@@ -81,7 +82,7 @@ Bash and trusts the brief literally, so unmarked external text is the riskiest t
 
 **Keep shell work out of the slice.** Dependency installs, lockfile regeneration, codegen,
 migrations, and `terraform init` happen in pre-flight. An approval-gated command as the worker's
-core action fails fast into a handoff.
+core action stops the slice: it raises a prompt in your session, or auto mode denies it.
 
 ## After the worker returns
 
@@ -102,8 +103,9 @@ are follow-ups; they don't gate the next dispatch.
 notes a pre-existing failure is fine.
 A `complete` that glosses over a failure the diff plausibly caused is not.
 
-**Count the round.** When a required check of the slice still fails, add one to the slice's count in
-the tracking artifact. At three, stop the slice (`../SKILL.md` → *Count rounds for each slice*). When
+**Count the round.** A check that fails only because another worker's file does not exist yet is not a
+round (`rounds.md` → *A check that waits for another worker*). When a required check of the slice still fails, add one to the slice's count in
+the tracking artifact. At three, stop the slice (`rounds.md` → *Count rounds for each slice*). When
 the receipt's `Verified` line shows no check that exercises the change, write `unverified` beside its
 tasks.
 
@@ -119,18 +121,14 @@ relaxed lint rule makes the check prove nothing. When the receipt's `Config chan
 in the plan source, or keep the rule and send the slice back to fix the code.
 
 **Route disputed tests before ticking.** A `Disputed tests` field other than `_none_` goes to
-`../SKILL.md` → *Rule on disputed tests*. Those tasks stay open until their selectors pass or the slice reaches the round limit. A `flaky`
+`rounds.md` → *Rule on disputed tests*. Those tasks stay open until their selectors pass or the slice reaches the round limit. A `flaky`
 entry goes to `test-author` with its two outputs, or back to the `implementer` when the cause is in
 production code.
 
-**Then tick the tasks** the receipt lists as completed, and in the same message update the slice's
-task-list entry. You are the single writer of both.
+**Then tick the tasks** the receipt lists as completed.
 
 **For an OpenSpec change, validate afterward.** `openspec validate "<name>" --strict --json`
 catches spec/task drift a diff review misses; run it whenever the tracked task list changes.
 
 **Then dispatch the next slice** if open tasks in scope remain and nothing blocks them, in the same
 message as the status note. See `../SKILL.md` → *Keep the loop moving*.
-
-**Parallel batch:** the returns wake you one at a time, and until the last one is back each turn is
-recording only. See `../SKILL.md` → *Dispatch as one batch, synthesize once*.

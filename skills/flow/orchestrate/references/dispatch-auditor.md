@@ -10,6 +10,7 @@ Focus: security, correctness, performance, error handling              always in
 Unverified slices: <slice: paths>, or none                             always
 Scenarios with no test: <task id: scenario>, or none                   always
 Failures before the build: <command: failing test>, or none            when any exist
+Run folder: .orchestrate/<slug>/                                       always in the loop
 Earlier report: <path>; were its findings fixed?                       re-review only
 ```
 
@@ -20,6 +21,7 @@ Earlier report: <path>; were its findings fixed?                       re-review
   work with other changes in the tree.
 - **Unverified slices and scenarios with no test** are facts: no test ran that code. The auditor
   can use its permitted checks there.
+- **Run folder** lets the build report count this worker. The auditor does not have to read it.
 - **Failures before the build** give the auditor evidence to mark an old defect `pre-existing`.
 - **Don't pre-judge the findings.** Do not name a function you think has a defect, even when the
   signal was a trust boundary. A brief that names suspicions encourages confirmation. The signal

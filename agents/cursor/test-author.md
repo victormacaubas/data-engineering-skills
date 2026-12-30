@@ -138,6 +138,9 @@ Use this template:
 - <task id> — `<command that runs only that task's tests>`
 (or, when the brief assigns no tasks: `All new tests — <one command>`)
 
+## Tests added
+- <unit | integration | property | other>: <number of new test functions>
+
 ## Files modified
 - `<path>` — <one line: what changed>
 
@@ -189,6 +192,7 @@ Status: complete | partial | blocked
 Report: <the path you wrote>
 Read as: <one line: the scenarios you were given, the expected outcome, and what was out of scope>
 Triage: testable <n>, command <n>, manual <n>, blocked <n>
+Tests added: <type> <n>, comma-separated, types unit | integration | property | other, or _none_
 Files modified: <paths, comma-separated, or _none_>
 Run command: <exact command, or unverified with the reason>
 Expected outcome: fail | pass | not stated

@@ -3,6 +3,14 @@
 The `test-author` carries its own triage method, test rules, command allow/forbid lists, and output
 template; don't restate them. It writes tests only, never production code.
 
+## Scenarios to settle first
+
+Do this in pre-flight, before you write the brief.
+
+When a scenario says that new behavior must match existing behavior (a migration, a rewrite, "same results as before"), settle its oracle (an existing implementation, never the code under test), input source, normalization, and approved differences now. `test-author` returns a differential scenario with no named oracle as `blocked`.
+
+A scenario that only a system with a credential can check is not `test-author` input, unless the user asked for that test. Such a system needs a real account, key, or secret to connect, or holds production data: AWS, Snowflake, a customer database, a SaaS API. A local emulator in Docker and a public endpoint that needs no account are not; a dummy key for an emulator is not a credential. Data projects rarely have a sandbox, so such a test costs money or touches production data. Make the scenario a task-list step that only the user can run: a manual run or a sampled smoke test with the user, or `unverified` in the closing summary, with the credential fact as the reason. When the user asked for the test, say so in the brief (*User asked for*, below).
+
 ## The dispatch contract
 
 **The brief supplies the scenarios and the seams.** The worker reads what you point it at but has
@@ -58,7 +66,8 @@ merge collision, so split along files, not along scenarios within one file.
 
 ## After the worker returns
 
-**Read the receipt, not the report.** It carries the status, the triage counts, the run command, and
+**Read the receipt, not the report.** It carries the status, the triage counts, the tests added by
+type (the build report uses them), the run command, and
 the lists below. Open the report when the status is `partial` or `blocked`, or when the map of tasks
 to selectors is needed: the receipt gives one run command, and the per-task `Task-to-selector map`
 lives in the report.
@@ -81,19 +90,20 @@ Completing `test-author` ticks no tasks.
 
 ## Refusals
 
-On Claude Code `test-author` runs on Haiku 5.5, whose safety classifiers can decline
+`test-author` runs on Haiku 5.5, whose safety classifiers can decline
 security-adjacent work (auth, input validation tests) and return no receipt. Resending the same brief
 usually draws the same refusal: split the flagged scenarios out or reword them, and surface it to
 the user if it persists.
 
 ## Re-dispatch for disputes
 
-When you rule that a disputed test is wrong (`../SKILL.md` → *Rule on disputed tests*), the brief
+When you rule that a disputed test is wrong (`rounds.md` → *Rule on disputed tests*), resume the
+`test-author` that wrote it (`rounds.md` → *Send each round*). The message or brief
 carries the `Disputed tests` entries, your ruling, and the expected outcome the corrected tests
 should produce. Usually that is `pass`, because the implementer's code for the task already exists.
-Then send the slice back to the implementer to re-run its selectors.
+Then resume the implementer to re-run its selectors.
 
-The brief also names the earlier `test-author` report and the implementer report that raised the
+It also names the earlier `test-author` report and the implementer report that raised the
 dispute, and carries the failing output of the selector. Report to a new name with the round suffix
 (`test-author-r2.md`). The re-dispatch counts as a round for the slice that the test blocks.
 
